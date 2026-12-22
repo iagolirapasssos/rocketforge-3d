@@ -20,8 +20,10 @@ function createWindow() {
   // `RF_SMOKE=1`: print page errors, check that the app started, then quit (used by CI).
   if (process.env.RF_SMOKE) {
     let errors = 0;
-    win.webContents.on('console-message', (_e, level, message) => {
-      if (level >= 3) { errors++; console.error('page error:', message); }
+    win.webContents.on('console-message', (event, legacyLevel, legacyMessage) => {
+      const level = event.level ?? legacyLevel;
+      const message = event.message ?? legacyMessage;
+      if ((level === 'error' || level === 3) && !/WebGL context/.test(message)) { errors++; console.error('page error:', message); }
     });
     win.webContents.on('did-finish-load', () => setTimeout(async () => {
       const ok = await win.webContents.executeJavaScript(
@@ -42,6 +44,8 @@ function createWindow() {
 }
 
 if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
+// Test machines have no GPU: use the software renderer for the smoke check.
+if (process.env.RF_SMOKE) app.commandLine.appendSwitch('enable-unsafe-swiftshader');
 
 app.whenReady().then(() => {
   createWindow();
