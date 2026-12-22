@@ -64,11 +64,12 @@ ES modules do not load from `file://`, so use `npm run dev` (or any static serve
 The version lives in `package.json`. To publish a new one:
 
 ```bash
-npm version minor          # or patch / major: updates every file and creates the tag vX.Y.Z
-git push --follow-tags
+npm version minor          # or patch / major: updates every file and commits
+git push
 ```
 
-Pushing the tag runs the tests and creates a GitHub Release with the single-file app. Every file
+When the new version reaches `main`, the workflow runs the tests and creates the tag `vX.Y.Z`
+and a GitHub Release with the single-file app. Every file
 loaded by the page carries `?v=X.Y.Z` and the offline cache is named after the version, so
 installed copies pick up the new version on their own.
 

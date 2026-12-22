@@ -65,8 +65,9 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    # Pushing a version tag (vX.Y.Z) publishes a GitHub Release with the single-file app.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # When package.json has a version with no tag yet (after `npm version`), or when a tag vX.Y.Z
+    # is pushed, publish a GitHub Release with the single-file app. The release creates the tag.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     needs: test
     runs-on: ubuntu-latest
     permissions:
@@ -77,12 +78,22 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run build:single
-      - name: Create the release
+      - name: Check whether this version is already released
+        id: version
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp dist/rocketforge-3d.html "rocketforge-3d-${GITHUB_REF_NAME}.html"
-          gh release create "$GITHUB_REF_NAME" "rocketforge-3d-${GITHUB_REF_NAME}.html" \
-            --title "RocketForge 3D ${GITHUB_REF_NAME}" --generate-notes
+          TAG="v$(node -p "require('./package.json').version")"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" > /dev/null 2>&1; then echo "exists=true" >> "$GITHUB_OUTPUT"; else echo "exists=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.version.outputs.exists == 'false'
+        run: npm ci && npm run build:single
+      - name: Create the release and its tag
+        if: steps.version.outputs.exists == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          cp dist/rocketforge-3d.html "rocketforge-3d-${TAG}.html"
+          gh release create "$TAG" "rocketforge-3d-${TAG}.html" --target "$GITHUB_SHA" \
+            --title "RocketForge 3D ${TAG}" --generate-notes

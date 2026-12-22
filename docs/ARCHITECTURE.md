@@ -78,7 +78,8 @@ English is the default and the fallback. The chosen language is saved in `localS
 - `src/app/pwa.js` registers the service worker and shows the **Install app** button.
 - The version is in `package.json`; `npm version` runs `scripts/stamp-version.mjs`, which writes
   it to `src/version.js`, `manifest.webmanifest`, the `?v=` tags in `index.html` and `sw.js`.
-  A pushed tag `vX.Y.Z` creates a GitHub Release with the single-file build.
+  When a new version reaches `main`, the workflow creates the tag `vX.Y.Z` and a GitHub Release
+  with the single-file build.
 
 ## Tests
 

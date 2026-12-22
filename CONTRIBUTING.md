@@ -73,7 +73,7 @@ or removing files in `src/`, `styles/` or `icons/`; `npm test` tells you when `s
 
 ```bash
 npm version patch      # or minor / major
-git push --follow-tags
+git push               # the workflow creates the tag vX.Y.Z and the release
 ```
 
 ## License of contributions
