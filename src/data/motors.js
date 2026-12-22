@@ -1,11 +1,120 @@
 /**
- * Motores sólidos comerciais (curvas de empuxo estilo RASP/OpenRocket).
+ * Motor catalogue: hundreds of certified motors from ThrustCurve.org plus motors the
+ * user imports from RASP .eng files. Units: cm, g, s, N, N·s.
  */
-export const MOTORS = {
-  'A8-3':  { name: 'Estes A8-3',    diameter: 1.8, length: 7.0,  totalMass: 16.2,  propMass: 3.1,  delay: 3.0, burnTime: 0.50, curve: [[0,0],[0.05,9.5],[0.12,8.2],[0.25,4.6],[0.42,3.8],[0.50,0]] },
-  'B6-4':  { name: 'Estes B6-4',    diameter: 1.8, length: 7.0,  totalMass: 20.1,  propMass: 6.2,  delay: 4.0, burnTime: 0.85, curve: [[0,0],[0.06,12.1],[0.18,9.8],[0.35,5.8],[0.70,5.2],[0.85,0]] },
-  'C6-5':  { name: 'Estes C6-5',    diameter: 1.8, length: 7.0,  totalMass: 25.8,  propMass: 12.5, delay: 5.0, burnTime: 1.60, curve: [[0,0],[0.08,14.1],[0.20,10.5],[0.35,6.0],[1.45,5.4],[1.60,0]] },
-  'D12-5': { name: 'Estes D12-5',   diameter: 2.4, length: 7.0,  totalMass: 43.1,  propMass: 21.1, delay: 5.0, burnTime: 1.65, curve: [[0,0],[0.10,29.7],[0.25,21.0],[0.45,11.5],[1.50,9.8],[1.65,0]] },
-  'E12-6': { name: 'Estes E12-6',   diameter: 2.4, length: 9.5,  totalMass: 60.4,  propMass: 35.9, delay: 6.0, burnTime: 2.45, curve: [[0,0],[0.12,33.0],[0.30,19.5],[0.60,12.2],[2.25,10.6],[2.45,0]] },
-  'F42-8': { name: 'Aerotech F42-8',diameter: 2.9, length: 12.4, totalMass: 108.0, propMass: 52.0, delay: 8.0, burnTime: 1.30, curve: [[0,0],[0.08,58.0],[0.25,52.0],[0.75,44.0],[1.15,35.0],[1.30,0]] }
+import { THRUSTCURVE_MOTORS } from './motors/thrustcurve.js';
+
+/** Motors imported by the user during this session (RASP .eng files). */
+const customMotors = [];
+
+/** Old motor ids used by early RocketForge versions -> [catalogue id, delay]. */
+const LEGACY_IDS = {
+  'A8-3': ['Estes A8', 3],
+  'B6-4': ['Estes B6', 4],
+  'C6-5': ['Estes C6', 5],
+  'D12-5': ['Estes D12', 5],
+  'E12-6': ['Estes E16', 6],
+  'F42-8': ['AeroTech F42T/L', 8],
 };
+
+const byId = new Map(THRUSTCURVE_MOTORS.map(m => [m.id, m]));
+
+export function allMotors() {
+  return customMotors.length ? [...customMotors, ...THRUSTCURVE_MOTORS] : THRUSTCURVE_MOTORS;
+}
+
+/** Returns the motor for an id (accepts legacy ids). Falls back to the Estes C6. */
+export function getMotor(id) {
+  if (byId.has(id)) return byId.get(id);
+  if (LEGACY_IDS[id]) return byId.get(LEGACY_IDS[id][0]);
+  return byId.get('Estes C6') || THRUSTCURVE_MOTORS[0];
+}
+
+/** Converts a legacy motor setting ({ id: 'C6-5' }) to { id, delay }. */
+export function normalizeMotorConfig(motor) {
+  if (LEGACY_IDS[motor.id]) {
+    const [id, delay] = LEGACY_IDS[motor.id];
+    return { ...motor, id, delay: motor.delay ?? delay };
+  }
+  return motor;
+}
+
+/** Ejection delays available for a motor (numbers in seconds; 'P' = plugged). */
+export function motorDelays(motor) {
+  return String(motor.delays || '')
+    .split(/[,\s]+/)
+    .map(s => s.trim())
+    .filter(Boolean)
+    .map(s => (s.toUpperCase() === 'P' ? 'P' : parseFloat(s)))
+    .filter(v => v === 'P' || Number.isFinite(v));
+}
+
+/** Short label like "Estes C6 (18 mm, 8.8 N·s)". */
+export function motorLabel(m) {
+  return `${m.mfr} ${m.name} (${Math.round(m.diameter * 10)} mm, ${m.totalImpulse.toFixed(1)} N·s)`;
+}
+
+export const IMPULSE_CLASSES = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O'];
+
+/** NAR impulse class for a total impulse in N·s. */
+export function impulseClassOf(totalImpulse) {
+  let lim = 2.5;
+  for (const c of IMPULSE_CLASSES) {
+    if (totalImpulse <= lim + 1e-9) return c;
+    lim *= 2;
+  }
+  return 'O';
+}
+
+/**
+ * Parses a RASP .eng motor file (the format used by OpenRocket and ThrustCurve).
+ * Returns an array of motors in catalogue format.
+ */
+export function parseEngFile(text, fileName = 'custom.eng') {
+  const lines = text.split(/\r?\n/).map(l => l.replace(/;.*$/, '').trim()).filter(Boolean);
+  const motors = [];
+  for (let i = 0; i < lines.length; i++) {
+    const head = lines[i].split(/\s+/);
+    if (head.length < 7 || !isNaN(parseFloat(head[0]))) continue;
+    const [name, dia, len, delays, prop, total, mfr] = head;
+    const curve = [[0, 0]];
+    let j = i + 1;
+    for (; j < lines.length; j++) {
+      const nums = lines[j].split(/\s+/).map(Number);
+      if (nums.length < 2 || nums.some(n => !Number.isFinite(n))) break;
+      curve.push([nums[0], nums[1]]);
+    }
+    i = j - 1;
+    if (curve.length < 3) continue;
+    if (curve[curve.length - 1][1] !== 0) curve.push([curve[curve.length - 1][0] + 0.01, 0]);
+    let impulse = 0;
+    for (let k = 1; k < curve.length; k++) impulse += (curve[k][0] - curve[k - 1][0]) * (curve[k][1] + curve[k - 1][1]) / 2;
+    const burnTime = curve[curve.length - 1][0];
+    const m = {
+      id: `Custom ${mfr} ${name}`,
+      manufacturer: mfr, mfr, name, designation: name,
+      impulseClass: impulseClassOf(impulse), type: 'custom',
+      diameter: parseFloat(dia) / 10, length: parseFloat(len) / 10,
+      totalMass: parseFloat(total) * 1000, propMass: parseFloat(prop) * 1000,
+      delays: delays.replace(/-/g, ','),
+      burnTime, totalImpulse: +impulse.toFixed(2), avgThrust: +(impulse / Math.max(0.01, burnTime)).toFixed(2),
+      maxThrust: Math.max(...curve.map(c => c[1])), propellant: '', curve, source: fileName,
+    };
+    motors.push(m);
+  }
+  return motors;
+}
+
+/** Adds motors to the catalogue (replacing any with the same id). */
+export function addCustomMotors(motors) {
+  for (const m of motors) {
+    const i = customMotors.findIndex(c => c.id === m.id);
+    if (i >= 0) customMotors.splice(i, 1);
+    customMotors.unshift(m);
+    byId.set(m.id, m);
+  }
+}
+
+export function getCustomMotors() {
+  return customMotors;
+}

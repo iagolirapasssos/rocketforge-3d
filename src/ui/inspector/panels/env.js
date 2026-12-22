@@ -1,27 +1,22 @@
 /**
- * Painel do inspetor de uma peça. Para adicionar uma peça nova, crie um arquivo aqui e registre em ../index.js.
+ * Inspector panel: launch conditions (rail angle, wind, rod length, vacuum mode).
  */
-import { refreshAll, syncSimControls } from '../../../app/controller.js';
+import { syncSimControls } from '../../../app/controller.js';
 import { state } from '../../../core/state.js';
-import { bindInput, sliderHTML } from '../../form-controls.js';
+import { t } from '../../../i18n/index.js';
+import { bindInput, sliderHTML, toggleHTML } from '../../form-controls.js';
+import { setTitle } from '../common.js';
 
-/**
- * Painel do inspetor: env.
- * @param {{box: HTMLElement, title: HTMLElement, matOpts: {v: string, l: string}[]}} ctx
- */
-export function renderEnvPanel({ box, title, matOpts }) {
-  title.innerHTML = '<span class="ms ms-sm text-indigo-400">airwave</span>Ambiente & Base';
+export function renderEnvPanel({ box, title }) {
+  const env = state.config.env;
+  setTitle(title, 'env', t('comp.env'));
   box.innerHTML = `
-          ${sliderHTML('in-env-elev', 'Ângulo de Elevação', state.config.env.elevationAngle, 15, 90, 1, '°')}
-          ${sliderHTML('in-env-wind', 'Vento Horizontal', state.config.env.windSpeed, -15, 15, 0.5, 'm/s')}
-          ${sliderHTML('in-env-rod', 'Comprimento da Haste', state.config.env.rodLength, 0.5, 3.0, 0.1, 'm')}
-          <label class="flex items-center justify-between bg-space-950 border border-slate-800 rounded-lg px-3 py-2 cursor-pointer">
-            <span class="font-semibold text-slate-200">Modo Vácuo (Sem Ar)</span>
-            <input id="in-env-vac" type="checkbox" ${state.config.env.vacuum ? 'checked' : ''} class="w-4 h-4 accent-indigo-500" />
-          </label>
-        `;
-  bindInput('in-env-elev', state.config.env, 'elevationAngle', '°', true);
-  bindInput('in-env-wind', state.config.env, 'windSpeed', 'm/s');
-  bindInput('in-env-rod', state.config.env, 'rodLength', 'm');
-  document.getElementById('in-env-vac').addEventListener('change', (e) => { state.config.env.vacuum = e.target.checked; syncSimControls(); refreshAll(false); });
+    ${sliderHTML('in-env-elev', t('insp.elevation'), env.elevationAngle, 15, 90, 1, '°')}
+    ${sliderHTML('in-env-wind', t('insp.wind'), env.windSpeed, -15, 15, 0.5, 'm/s')}
+    ${sliderHTML('in-env-rod', t('insp.rodLength'), env.rodLength, 0.5, 6.0, 0.1, 'm')}
+    ${toggleHTML('in-env-vac', t('insp.vacuum'), env.vacuum)}`;
+  bindInput('in-env-elev', env, 'elevationAngle', '°', { int: true, onChange: syncSimControls });
+  bindInput('in-env-wind', env, 'windSpeed', 'm/s', { onChange: syncSimControls });
+  bindInput('in-env-rod', env, 'rodLength', 'm', { onChange: syncSimControls });
+  bindInput('in-env-vac', env, 'vacuum', '', { onChange: syncSimControls });
 }

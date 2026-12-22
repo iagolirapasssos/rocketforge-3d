@@ -1,8 +1,13 @@
 /**
- * Liga os botões e controles fixos da interface às ações.
+ * Connects the fixed buttons and controls of index.html to their actions.
  */
 import { launchRocketNow, refreshAll, setPlayBtnUI, switchMode, syncSimControls } from './controller.js';
-import { state } from '../core/state.js';
+import { addComponent, componentsOfType, findComponent } from '../core/components.js';
+import { pushHistory } from '../core/history.js';
+import { loadConfig, state } from '../core/state.js';
+import { getLanguage, setLanguage, t } from '../i18n/index.js';
+import { importMeshFile } from '../io/mesh-import.js';
+import { openProjectFile, saveProject } from '../io/project.js';
 import { PRESETS } from '../data/presets.js';
 import { exportCSV } from '../io/csv.js';
 import { exportORK, importORK } from '../io/openrocket.js';
@@ -13,6 +18,9 @@ import { setEditorCamera, setEditorView } from '../render/camera.js';
 import { gfx } from '../render/context.js';
 import { updateSimVisuals } from '../render/flight-visuals.js';
 import { rebuildRocketMesh } from '../render/rocket-model.js';
+import { saveRenderImage, setPhotoMode } from '../render/photo-mode.js';
+import { highlightSelection } from '../render/rocket-model.js';
+import { openMotorPicker } from '../ui/motor-picker.js';
 import { openModal, showToast } from '../ui/modals.js';
 import { autoStabilize, runOptimizer } from '../ui/optimizer.js';
 import { renderTelemetryView } from '../ui/telemetry.js';
@@ -62,7 +70,7 @@ export function bindGlobalEvents() {
     });
   });
 
-  // Controles de voo na aba Simulação
+  // Flight controls in the Simulation tab
   document.getElementById('sim-ctl-elev').addEventListener('input', (e) => {
     state.config.env.elevationAngle = parseInt(e.target.value, 10);
     syncSimControls(); state.simTime = 0; state.simPlaying = false; setPlayBtnUI(false); refreshAll(false);
@@ -82,19 +90,21 @@ export function bindGlobalEvents() {
     syncSimControls(); state.simTime = 0; refreshAll(false);
   });
   document.getElementById('sim-ctl-chute').addEventListener('change', (e) => {
-    state.config.chute.enabled = e.target.checked;
+    const chutes = componentsOfType(state.config, 'parachute');
+    if (chutes[0]) chutes[0].enabled = e.target.checked;
     state.simTime = 0; refreshAll(false);
   });
   document.getElementById('sim-ctl-vacuum').addEventListener('change', (e) => {
     state.config.env.vacuum = e.target.checked;
     state.simTime = 0; refreshAll(false);
-    showToast(state.config.env.vacuum ? 'Modo Vácuo ativado: sem resistência do ar (alcance máximo = 45°).' : 'Atmosfera ISA reativada.');
+    showToast(t(state.config.env.vacuum ? 'toast.vacuumOn' : 'toast.vacuumOff'));
   });
 
   document.getElementById('preset-select').addEventListener('change', (e) => {
     const p = PRESETS[e.target.value];
     if (!p) return;
-    state.config = JSON.parse(JSON.stringify(p));
+    pushHistory();
+    loadConfig(p);
     syncSimControls();
     state.simTime = 0; state.simPlaying = false; setPlayBtnUI(false);
     refreshAll();
@@ -128,4 +138,45 @@ export function bindGlobalEvents() {
   document.getElementById('btn-close-inspector').addEventListener('click', () => document.getElementById('right-panel').classList.add('hidden'));
   document.getElementById('btn-recalc-telemetry').addEventListener('click', () => { runFlightSimulation(); renderTelemetryView(); });
   document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+  // Realistic render mode and image export
+  document.getElementById('btn-render').addEventListener('click', (e) => {
+    setPhotoMode(!state.photoMode);
+    e.currentTarget.classList.toggle('active', state.photoMode);
+    highlightSelection();
+  });
+  document.getElementById('btn-save-render').addEventListener('click', () => saveRenderImage(3));
+
+  // Project files, imports and language
+  document.getElementById('btn-save-project').addEventListener('click', saveProject);
+  document.getElementById('input-open-project').addEventListener('change', openProjectFile);
+  document.getElementById('btn-open-motors').addEventListener('click', () => { state.selectedComp = 'motor'; refreshAll(); openMotorPicker(); });
+  document.getElementById('input-import-3d').addEventListener('change', onImport3D);
+  const langSel = document.getElementById('lang-select');
+  langSel.value = getLanguage();
+  langSel.addEventListener('change', () => setLanguage(langSel.value));
+}
+
+/** Imports a 3D file and attaches it as a custom part to the selected (or last) body tube. */
+async function onImport3D(ev) {
+  const f = ev.target.files[0];
+  ev.target.value = '';
+  if (!f) return;
+  try {
+    const asset = await importMeshFile(f);
+    pushHistory();
+    const sel = findComponent(state.config, state.selectedComp);
+    const parentId = sel ? (sel.comp.type === 'bodytube' ? sel.comp.id : sel.parent?.id) : null;
+    const comp = addComponent(state.config, 'custom', {
+      parentId,
+      overrides: { assetId: asset.id, units: asset.defaultUnits, name: asset.name.replace(/\.[^.]+$/, '') },
+    });
+    if (!comp) { showToast(t('toast.needBodyTube')); return; }
+    state.selectedComp = comp.id;
+    refreshAll();
+    showToast(t('toast.meshImported', { name: asset.name, n: asset.triangles.toLocaleString() }));
+  } catch (err) {
+    console.warn(err);
+    showToast(t('toast.meshFailed'));
+  }
 }

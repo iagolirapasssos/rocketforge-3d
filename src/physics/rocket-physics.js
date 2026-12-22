@@ -1,146 +1,175 @@
 /**
- * Massas, CG, CP (método de Barrowman), estabilidade e coeficiente de arrasto do foguete.
+ * Mass, center of gravity (CG), center of pressure (CP, Barrowman method),
+ * static stability and drag coefficient of the rocket described in state.config.
+ * Positions are measured in cm from the nose tip.
  */
 import { state } from '../core/state.js';
+import { findMotorMount, findPressureVessel, getNoseCone, layoutRocket } from '../core/components.js';
 import { MATERIALS, SURFACE_FINISH } from '../data/materials.js';
-import { MOTORS } from '../data/motors.js';
+import { getMotor } from '../data/motors.js';
 import { analyzeFinGeometry } from './fin-geometry.js';
 import { computeVinegarChemistry } from './propellant-chemistry.js';
 
-export function computeRocketPhysics() {
-  const isLiquid = state.config.propulsionMode !== 'solid';
-  const nose = state.config.nose, body = state.config.body, bt = state.config.boattail;
-  const fins = state.config.fins, ufins = state.config.upperfins;
-  const motor = MOTORS[state.config.motor.id], pet = state.config.pet;
-  const chute = state.config.chute, payload = state.config.payload;
+/** Center of pressure as a fraction of the nose length, per nose profile (Barrowman). */
+const NOSE_CP_FACTOR = { conical: 0.666, ogive: 0.466, ellipsoid: 0.333, parabolic: 0.500, vonkarman: 0.480, haack: 0.480, power: 0.500 };
+/** Fore-body pressure drag of each nose profile. */
+const NOSE_CD = { vonkarman: 0.05, haack: 0.05, ogive: 0.07 };
 
-  if (state.config.propulsionMode === 'vinegar') {
+const density = (key, fallback) => (MATERIALS[key] || MATERIALS[fallback] || MATERIALS.glossy).density;
+
+/** Barrowman normal force of a fin set and its CP (absolute). */
+export function finSetAero(fin, geom, x0, parentR, Dref) {
+  const S = geom.span;
+  const K_fb = 1 + parentR / (S + parentR);
+  const midChordLen = Math.hypot(S, Math.max(0, geom.cx - geom.rootChord * 0.5));
+  const cn = K_fb * (4 * fin.count * Math.pow(S / Dref, 2)) / (1 + Math.sqrt(1 + Math.pow(midChordLen / geom.mac, 2)));
+  return { cn, x: x0 + geom.xcpLocal };
+}
+
+export function computeRocketPhysics() {
+  const cfg = state.config;
+  const isLiquid = cfg.propulsionMode !== 'solid';
+  const pet = cfg.pet;
+
+  if (cfg.propulsionMode === 'vinegar') {
     const chem = computeVinegarChemistry();
     pet.pressurePSI = Math.round(chem.psi);
     pet.waterPct = Math.round(chem.waterPct);
   }
 
-  const D = body.diameter, R = D / 2;
-  const Ln = nose.length, Lb = body.length;
-  const Lbt = bt.enabled ? bt.length : 0;
-  const totalLength = Ln + Lb + Lbt;
+  const layout = layoutRocket(cfg, state.assets);
+  const D = layout.maxDiameter, R = D / 2;
+  const totalLength = layout.totalLength;
+  const vessel = isLiquid ? findPressureVessel(layout) : null;
 
-  const matNose = MATERIALS[nose.material] || MATERIALS.glossy;
-  const matBody = MATERIALS[body.material] || MATERIALS.kraft;
-  const matFins = MATERIALS[fins.material] || MATERIALS.carbon;
+  const parts = [];   // { id, name, type, mass, cg, cn, cp }
+  const add = (comp, label, mass, cg, cn = 0, cp = 0, kind = null) => parts.push({ id: comp?.id, type: comp?.type, kind, name: label, mass, cg, cn, cp });
+  const label = (c) => c.name || c.type;
 
-  // Massas (g) e CGs (cm a partir da ponta do nariz)
-  const areaNose = Math.PI * R * Math.hypot(R, Ln) * (nose.profile === 'conical' ? 1.0 : 1.12);
-  const massNose = Math.max(4, areaNose * (nose.wallThickness / 10) * matNose.density);
-  const cgNose = Ln * 0.62;
+  let finGeom = null, finCN = -1;
+  const finsets = [];
+  let cdExtra = 0;
 
-  const massBallast = Math.max(0, nose.ballast || 0);
-  const cgBallast = Ln * 0.20;
+  for (const it of layout.items) {
+    const c = it.comp, L = it.length;
+    const r1 = it.foreD / 2, r2 = it.aftD / 2;
 
-  const massBody = isLiquid
-    ? Math.max(30, pet.dryMassG * (body.isRefPET ? 1.0 : Math.max(0.5, pet.volumeL / 2.0)))
-    : Math.max(6, (2 * Math.PI * R * Lb) * (body.wallThickness / 10) * matBody.density);
-  const cgBody = Ln + Lb * (body.isRefPET ? 0.54 : 0.50);
+    if (c.type === 'nosecone') {
+      const shell = Math.PI * r2 * Math.hypot(r2, L) * (c.profile === 'conical' ? 1.0 : 1.12);
+      const mass = Math.max(4, shell * (c.wallThickness / 10) * density(c.material, 'glossy'));
+      const cn = 2.0 * Math.pow(it.aftD / D, 2);
+      const xcp = it.x0 + L * (NOSE_CP_FACTOR[c.profile] ?? 0.466);
+      add(c, label(c), mass, it.x0 + L * 0.62, cn, xcp);
+      if (c.ballast > 0) add(c, `${label(c)} (ballast)`, c.ballast, it.x0 + L * 0.20, 0, 0, 'ballast');
+    } else if (c.type === 'bodytube') {
+      let mass, cg;
+      if (vessel && vessel.comp === c) {
+        mass = Math.max(30, pet.dryMassG * (c.style === 'refpet' ? 1.0 : Math.max(0.5, pet.volumeL / 2.0)));
+        cg = it.x0 + L * (c.style === 'refpet' ? 0.54 : 0.50);
+      } else {
+        mass = Math.max(c.style === 'refpet' ? 30 : 6, (2 * Math.PI * r1 * L) * (c.wallThickness / 10) * density(c.material, 'kraft'));
+        cg = it.x0 + L * 0.5;
+      }
+      add(c, label(c), mass, cg);
+    } else if (c.type === 'transition') {
+      const slant = Math.hypot(L, r1 - r2);
+      const mass = Math.max(4, Math.PI * (r1 + r2) * slant * (c.wallThickness / 10) * density(c.material, 'glossy'));
+      // CG of a thin conical frustum shell measured from its fore end.
+      const cgLocal = (r1 + r2) > 0 ? L * (r1 + 2 * r2) / (3 * (r1 + r2)) : L / 2;
+      let cn = 0, xcp = it.x0 + L / 2;
+      if (Math.abs(it.foreD - it.aftD) > 1e-6) {
+        cn = 2 * (Math.pow(it.aftD / D, 2) - Math.pow(it.foreD / D, 2));
+        const ratio = it.foreD / it.aftD;
+        xcp = it.x0 + (L / 3) * (1 + (1 - ratio) / (1 - ratio * ratio));
+        if (!Number.isFinite(xcp)) xcp = it.x0 + L * 0.5;
+      }
+      add(c, label(c), mass, it.x0 + cgLocal, cn, xcp);
+    }
 
-  const massBt = bt.enabled ? Math.max(4, (Math.PI * (R + bt.rearDia / 2) * Lbt) * 0.12) : 0;
-  const cgBt = Ln + Lb + Lbt * 0.48;
-
-  const finGeom = analyzeFinGeometry(fins);
-  const massFins = Math.max(2, fins.count * finGeom.area * (fins.thickness / 10) * matFins.density);
-  const xfLeading = Ln + Lb - fins.posFromBase - finGeom.rootChord;
-  const cgFins = xfLeading + finGeom.cx;
-
-  let ufinGeom = null, massUFins = 0, cgUFins = 0, CN_ufins = 0, X_ufins = 0;
-  if (ufins.enabled) {
-    ufinGeom = analyzeFinGeometry(ufins);
-    massUFins = Math.max(1, ufins.count * ufinGeom.area * (ufins.thickness / 10) * (MATERIALS[ufins.material]?.density || 1.2));
-    cgUFins = ufins.posFromTip + ufinGeom.cx;
-    const Su = ufinGeom.span;
-    const Kfb_u = 1 + R / (Su + R);
-    const midU = Math.hypot(Su, Math.max(0, ufinGeom.cx - ufinGeom.rootChord * 0.5));
-    CN_ufins = Kfb_u * (4 * ufins.count * Math.pow(Su / D, 2)) / (1 + Math.sqrt(1 + Math.pow(midU / ufinGeom.mac, 2)));
-    X_ufins = ufins.posFromTip + ufinGeom.xcpLocal;
+    for (const ch of it.children) {
+      const k = ch.comp;
+      if (k.type === 'finset') {
+        const geom = analyzeFinGeometry(k);
+        const mass = Math.max(1, k.count * geom.area * (k.thickness / 10) * density(k.material, 'balsa'));
+        const aero = finSetAero(k, geom, ch.x0, ch.parentR, D);
+        add(k, label(k), mass, ch.x0 + geom.cx, aero.cn, aero.x);
+        finsets.push({ id: k.id, geom, x0: ch.x0, parentR: ch.parentR, cn: aero.cn });
+        if (aero.cn > finCN) { finCN = aero.cn; finGeom = geom; }
+        cdExtra += k.count * 0.012;
+      } else if (k.type === 'launchlug') {
+        add(k, label(k), Math.max(0.5, ch.length * 0.15 * (k.diameter / 0.6)), ch.x0 + ch.length / 2);
+        cdExtra += 0.012;
+      } else if (k.type === 'innertube') {
+        const m = Math.max(1, Math.PI * k.diameter * ch.length * (k.wallThickness / 10) * density(k.material, 'kraft'));
+        add(k, label(k), m, ch.x0 + ch.length / 2);
+      } else if (k.type === 'mass') {
+        if (k.mass > 0) add(k, label(k), k.mass, ch.x0 + ch.length / 2);
+      } else if (k.type === 'parachute') {
+        if (k.enabled !== false) {
+          const area = Math.PI * Math.pow(k.diameter / 2, 2);
+          add(k, label(k), Math.max(4, area * 0.0045 + 3), ch.x0 + ch.length / 2);
+        }
+      } else if (k.type === 'custom') {
+        add(k, label(k), Math.max(0, k.mass || 0), ch.x0 + ch.length / 2);
+        cdExtra += Math.max(0, k.cdAdd || 0);
+      }
+    }
   }
 
-  const chuteArea = Math.PI * Math.pow(chute.diameter / 2, 2);
-  const massChute = chute.enabled ? Math.max(4, chuteArea * 0.0045 + 3) : 0;
-  const cgChute = Ln + Math.min(Lb * 0.28, 12);
-
-  const massPayload = payload.mass || 0;
-  const cgPayload = Math.min(totalLength - 2, Math.max(2, payload.posFromTip));
-
-  let massProp = 0, massMotorDry = 0, cgMotor = Ln + Lb * 0.78;
-  if (state.config.propulsionMode === 'solid') {
+  // Propulsion: propellant mass and where it sits.
+  let massProp = 0, cgProp = totalLength * 0.78;
+  let motor = null;
+  if (cfg.propulsionMode === 'solid') {
+    motor = getMotor(cfg.motor.id);
+    const mount = findMotorMount(layout);
+    const aft = mount.x0 + mount.length + (cfg.motor.overhang || 0);
+    cgProp = aft - motor.length * 0.5;
     massProp = motor.propMass;
-    massMotorDry = motor.totalMass - motor.propMass;
-    cgMotor = Ln + Lb - motor.length * 0.5;
-  } else if (state.config.propulsionMode === 'vinegar') {
-    massProp = pet.vinegarML + pet.bakingSodaG;
-    cgMotor = Ln + Lb * (1 - (pet.waterPct / 100) * 0.45);
-  } else {
-    const wMass = pet.volumeL * 1000 * (pet.waterPct / 100);
-    const airMass = pet.volumeL * (1 - pet.waterPct / 100) * 1.225 * (1 + pet.pressurePSI / 14.696);
-    massProp = wMass + airMass;
-    cgMotor = Ln + Lb * (1 - (pet.waterPct / 100) * 0.45);
+    const dry = Math.max(0, motor.totalMass - motor.propMass);
+    if (dry > 0) parts.push({ id: 'motor', type: 'motor', kind: 'case', name: `${motor.mfr} ${motor.name}`, mass: dry, cg: cgProp, cn: 0, cp: 0 });
+  } else if (vessel) {
+    const frac = (pet.waterPct / 100) * 0.45;
+    cgProp = vessel.x0 + vessel.length * (1 - frac);
+    if (cfg.propulsionMode === 'vinegar') {
+      massProp = pet.vinegarML + pet.bakingSodaG;
+    } else {
+      const wMass = pet.volumeL * 1000 * (pet.waterPct / 100);
+      const airMass = pet.volumeL * (1 - pet.waterPct / 100) * 1.225 * (1 + pet.pressurePSI / 14.696);
+      massProp = wMass + airMass;
+    }
   }
 
-  // Barrowman CP
-  const CN_nose = 2.0;
-  const noseFactor = { conical: 0.666, ogive: 0.466, ellipsoid: 0.333, parabolic: 0.500, vonkarman: 0.480 }[nose.profile] || 0.466;
-  const X_nose = Ln * noseFactor;
-
-  let CN_bt = 0, X_bt = Ln + Lb;
-  if (bt.enabled && bt.rearDia < D) {
-    const ratio = bt.rearDia / D;
-    CN_bt = 2 * (ratio * ratio - 1);
-    const inv = D / bt.rearDia;
-    X_bt = Ln + Lb + (Lbt / 3) * (1 + (1 - inv) / (1 - inv * inv));
-    if (!isFinite(X_bt)) X_bt = Ln + Lb + Lbt * 0.5;
-  }
-
-  const S = finGeom.span;
-  const K_fb = 1 + R / (S + R);
-  const midChordLen = Math.hypot(S, Math.max(0, finGeom.cx - finGeom.rootChord * 0.5));
-  const CN_fins = K_fb * (4 * fins.count * Math.pow(S / D, 2)) / (1 + Math.sqrt(1 + Math.pow(midChordLen / finGeom.mac, 2)));
-  const X_fins = xfLeading + finGeom.xcpLocal;
-
-  const CN_total = Math.max(0.5, CN_nose + CN_bt + CN_fins + CN_ufins);
-  const cp = (CN_nose * X_nose + CN_bt * X_bt + CN_fins * X_fins + CN_ufins * X_ufins) / CN_total;
-
-  const parts = [
-    { name: 'Nariz (Coifa)', mass: massNose, cg: cgNose, cn: CN_nose, cp: X_nose },
-    { name: 'Lastro no Nariz', mass: massBallast, cg: cgBallast, cn: 0, cp: 0 },
-    { name: body.isRefPET ? 'Garrafa Coca-Cola 2L RefPET' : 'Fuselagem', mass: massBody, cg: cgBody, cn: 0, cp: 0 },
-    { name: 'Aletas Principais', mass: massFins, cg: cgFins, cn: CN_fins, cp: X_fins }
-  ];
-  if (bt.enabled) parts.push({ name: 'Boat-Tail / Gargalo', mass: massBt, cg: cgBt, cn: CN_bt, cp: X_bt });
-  if (ufins.enabled) parts.push({ name: 'Aletas Superiores (Canards)', mass: massUFins, cg: cgUFins, cn: CN_ufins, cp: X_ufins });
-  if (chute.enabled) parts.push({ name: 'Paraquedas', mass: massChute, cg: cgChute, cn: 0, cp: 0 });
-  if (massPayload > 0) parts.push({ name: 'Carga Útil', mass: massPayload, cg: cgPayload, cn: 0, cp: 0 });
-  if (massMotorDry > 0) parts.push({ name: `Carcaça Motor ${motor.name}`, mass: massMotorDry, cg: cgMotor, cn: 0, cp: 0 });
-
+  let CN_total = 0, cnMoment = 0;
   let totalMassDry = 0, momentDry = 0;
-  parts.forEach(p => { totalMassDry += p.mass; momentDry += p.mass * p.cg; });
+  for (const p of parts) {
+    totalMassDry += p.mass; momentDry += p.mass * p.cg;
+    CN_total += p.cn; cnMoment += p.cn * p.cp;
+  }
+  CN_total = Math.max(0.5, CN_total);
+  const cp = cnMoment / CN_total;
   const cgDry = momentDry / Math.max(0.1, totalMassDry);
-
   const totalMassWet = totalMassDry + massProp;
-  const cgWet = (momentDry + massProp * cgMotor) / Math.max(0.1, totalMassWet);
+  const cgWet = (momentDry + massProp * cgProp) / Math.max(0.1, totalMassWet);
 
   const cgRef = isLiquid ? cgDry : cgWet;
   const stabilityWet = (cp - cgWet) / D;
   const stabilityDry = (cp - cgDry) / D;
   const stabilityRef = (cp - cgRef) / D;
 
-  const finMult = (SURFACE_FINISH[state.config.finish] || SURFACE_FINISH.regular).cdMult;
-  const noseCd = nose.profile === 'vonkarman' ? 0.05 : (nose.profile === 'ogive' ? 0.07 : 0.12);
-  const baseCd = (bt.enabled ? 0.21 : 0.30) + noseCd + (fins.count * 0.012) + (ufins.enabled ? 0.035 : 0) + (chute.launchLug ? 0.012 : 0);
-  const cdBase = baseCd * finMult;
+  // Drag: base drag (lower with a boattail), nose shape, fins, lugs and attached parts.
+  const nose = getNoseCone(cfg);
+  const last = layout.items[layout.items.length - 1]?.comp;
+  const hasBoattail = last?.type === 'transition' && last.aftDiameter < (layout.items[layout.items.length - 1].foreD);
+  const finMult = (SURFACE_FINISH[cfg.finish] || SURFACE_FINISH.regular).cdMult;
+  const noseCd = nose ? (NOSE_CD[nose.profile] ?? 0.12) : 0.2;
+  const cdBase = ((hasBoattail ? 0.21 : 0.30) + noseCd + cdExtra) * finMult;
 
   state.aeroMetrics = {
-    totalLength, D, R, finGeom, ufinGeom, parts,
+    layout, totalLength, D, R, finGeom: finGeom || analyzeFinGeometry({ mode: 'trapezoidal', rootChord: 1, tipChord: 1, span: 0.5, sweep: 0 }),
+    finsets, parts, motor,
     totalMassWet, totalMassDry, massProp,
     cgWet, cgDry, cgRef, cp,
-    CN_total, stabilityWet, stabilityDry, stabilityRef, cdBase
+    CN_total, stabilityWet, stabilityDry, stabilityRef, cdBase,
   };
   return state.aeroMetrics;
 }

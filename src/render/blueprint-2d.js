@@ -1,7 +1,13 @@
 /**
- * Vistas 2D no estilo OpenRocket (lateral e traseira).
+ * OpenRocket-style 2D views: side view (profile with ruler, components, CG and CP symbols)
+ * and rear view (fin sets around the body).
  */
 import { state } from '../core/state.js';
+import { customExtent } from '../core/components.js';
+import { noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
+import { analyzeFinGeometry } from '../physics/fin-geometry.js';
+
+const FIN_COLORS = ['#f59e0b', '#a78bfa', '#34d399', '#f472b6', '#60a5fa'];
 
 export function draw2DView() {
   const canvas = document.getElementById('canvas-2d');
@@ -11,104 +17,149 @@ export function draw2DView() {
   ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   const a = state.aeroMetrics;
-  const r = state.config;
-  if (state.editorView === '2d-side') {
-    const pad = 75;
-    const scale = Math.min((canvas.width - pad * 2) / a.totalLength, (canvas.height - pad * 2) / (a.D * 4.5));
-    const ox = (canvas.width - a.totalLength * scale) / 2;
-    const cy = canvas.height / 2;
-    const R = (a.D / 2) * scale;
+  if (!a.layout) return;
+  if (state.editorView === '2d-side') drawSide(ctx, canvas, a);
+  else drawRear(ctx, canvas, a);
+}
 
-    // Régua em cm
-    ctx.strokeStyle = '#334155'; ctx.fillStyle = '#64748b'; ctx.font = '10px JetBrains Mono';
-    ctx.beginPath(); ctx.moveTo(ox, cy + R * 2.8); ctx.lineTo(ox + a.totalLength * scale, cy + R * 2.8); ctx.stroke();
-    for (let cm = 0; cm <= Math.ceil(a.totalLength); cm += 5) {
-      const px = ox + cm * scale;
-      ctx.beginPath(); ctx.moveTo(px, cy + R * 2.8); ctx.lineTo(px, cy + R * 2.8 + (cm % 10 === 0 ? 8 : 4)); ctx.stroke();
-      if (cm % 10 === 0) ctx.fillText(`${cm}`, px - 6, cy + R * 2.8 + 18);
+function drawSide(ctx, canvas, a) {
+  const pad = 75;
+  const maxSpan = Math.max(0, ...a.layout.items.flatMap(it => it.children.filter(c => c.comp.type === 'finset').map(c => analyzeFinGeometry(c.comp).span)));
+  const halfH = a.D / 2 + maxSpan;
+  const scale = Math.min((canvas.width - pad * 2) / a.totalLength, (canvas.height - pad * 2) / Math.max(a.D * 4.5, halfH * 2.4));
+  const ox = (canvas.width - a.totalLength * scale) / 2;
+  const cy = canvas.height / 2;
+  const X = (cm) => ox + cm * scale;
+  const Rpx = (cm) => cm * scale;
+
+  // Ruler (cm)
+  const rulerY = cy + Math.max(Rpx(a.D / 2) * 2.8, Rpx(halfH) + 24);
+  ctx.strokeStyle = '#334155'; ctx.fillStyle = '#64748b'; ctx.font = '10px JetBrains Mono'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(ox, rulerY); ctx.lineTo(X(a.totalLength), rulerY); ctx.stroke();
+  const step = a.totalLength > 150 ? 10 : 5;
+  for (let cm = 0; cm <= Math.ceil(a.totalLength); cm += step) {
+    const px = X(cm);
+    const major = cm % (step * 2) === 0;
+    ctx.beginPath(); ctx.moveTo(px, rulerY); ctx.lineTo(px, rulerY + (major ? 8 : 4)); ctx.stroke();
+    if (major) ctx.fillText(`${cm}`, px - 6, rulerY + 18);
+  }
+
+  // Center line
+  ctx.setLineDash([6, 4]); ctx.strokeStyle = '#1e293b';
+  ctx.beginPath(); ctx.moveTo(ox - 20, cy); ctx.lineTo(X(a.totalLength) + 20, cy); ctx.stroke();
+  ctx.setLineDash([]);
+
+  let finIdx = 0;
+  for (const it of a.layout.items) {
+    const c = it.comp;
+    const sel = c.id === state.selectedComp;
+    ctx.lineWidth = sel ? 3 : 2;
+    const x0 = X(it.x0), x1 = X(it.x0 + it.length);
+    const r1 = Rpx(it.foreD / 2), r2 = Rpx(it.aftD / 2);
+    if (c.type === 'nosecone') {
+      ctx.strokeStyle = sel ? '#7dd3fc' : '#38bdf8';
+      outline(ctx, 24, t => [x0 + (x1 - x0) * t, noseRadiusAt(c.profile, t, r2, x1 - x0)], cy);
+    } else if (c.type === 'bodytube') {
+      ctx.strokeStyle = sel ? '#ffffff' : '#e2e8f0';
+      ctx.strokeRect(x0, cy - r1, x1 - x0, r1 * 2);
+    } else {
+      ctx.strokeStyle = sel ? '#67e8f9' : '#22d3ee';
+      outline(ctx, 12, t => [x0 + (x1 - x0) * t, transitionRadiusAt(c.shape, t, r1, r2)], cy);
     }
 
-    // Eixo central
-    ctx.setLineDash([6, 4]); ctx.strokeStyle = '#1e293b';
-    ctx.beginPath(); ctx.moveTo(ox - 20, cy); ctx.lineTo(ox + a.totalLength * scale + 20, cy); ctx.stroke();
-    ctx.setLineDash([]);
+    for (const ch of it.children) {
+      const k = ch.comp;
+      const chSel = k.id === state.selectedComp;
+      const pr = Rpx(ch.parentR);
+      if (k.type === 'finset') {
+        const geom = analyzeFinGeometry(k);
+        const col = FIN_COLORS[finIdx++ % FIN_COLORS.length];
+        ctx.strokeStyle = chSel ? '#ffffff' : col; ctx.fillStyle = col + '28'; ctx.lineWidth = chSel ? 2.5 : 2;
+        [-1, 1].forEach(sign => {
+          ctx.beginPath();
+          geom.pts.forEach((p, i) => {
+            const px = X(ch.x0 + p[0]), py = cy + sign * (pr + p[1] * scale);
+            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+          });
+          ctx.closePath(); ctx.fill(); ctx.stroke();
+        });
+      } else if (k.type === 'launchlug') {
+        const h = Math.max(2, Rpx(k.diameter));
+        ctx.strokeStyle = chSel ? '#ffffff' : '#94a3b8'; ctx.lineWidth = 1.5;
+        ctx.strokeRect(X(ch.x0), cy - pr - h, Rpx(ch.length), h);
+      } else if (k.type === 'custom') {
+        ctx.strokeStyle = chSel ? '#ffffff' : '#e879f9'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+        const asset = state.assets[k.assetId];
+        const ext = asset?.size ? customExtent(k, asset) : [2, 2, 2];
+        const hh = Rpx(ext[0]);
+        const yC = k.radial === 'axis' ? cy - Rpx(k.radialOffset || 0) : cy - pr - Rpx(k.radialOffset || 0) - Rpx(ext[0]) / 2;
+        ctx.strokeRect(X(ch.x0), yC - hh / 2, Rpx(ch.length), hh);
+        ctx.setLineDash([]);
+      } else {
+        // Internal parts (inner tube, mass, parachute): dashed outline inside the body
+        const colors = { innertube: '#a3e635', mass: '#2dd4bf', parachute: '#f472b6' };
+        if (k.type === 'parachute' && k.enabled === false) continue;
+        ctx.strokeStyle = chSel ? '#ffffff' : colors[k.type]; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+        const r = k.type === 'innertube' ? Rpx(k.diameter / 2) : pr * 0.7;
+        ctx.strokeRect(X(ch.x0), cy - r, Rpx(ch.length), r * 2);
+        if (k.type === 'mass' || k.type === 'parachute') {
+          ctx.beginPath(); ctx.moveTo(X(ch.x0), cy - r); ctx.lineTo(X(ch.x0 + ch.length), cy + r); ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+    }
+  }
 
-    // Nariz
-    const xNose = ox + r.nose.length * scale;
-    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(ox, cy);
-    ctx.quadraticCurveTo(ox + r.nose.length * 0.45 * scale, cy - R, xNose, cy - R);
-    ctx.lineTo(xNose, cy + R);
-    ctx.quadraticCurveTo(ox + r.nose.length * 0.45 * scale, cy + R, ox, cy);
-    ctx.stroke();
+  // Official OpenRocket CG and CP symbols
+  const cgX = X(a.cgRef), cpX = X(a.cp);
+  ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.arc(cgX, cy, 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cgX, cy); ctx.arc(cgX, cy, 9, 0, Math.PI / 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cgX, cy); ctx.arc(cgX, cy, 9, Math.PI, Math.PI * 1.5); ctx.fill();
+  ctx.fillText('CG', cgX - 8, cy - 15);
 
-    // Fuselagem
-    const xBodyEnd = xNose + r.body.length * scale;
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.strokeRect(xNose, cy - R, r.body.length * scale, R * 2);
+  ctx.strokeStyle = '#f43f5e'; ctx.fillStyle = '#f43f5e';
+  ctx.beginPath(); ctx.arc(cpX, cy, 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cpX, cy, 3.5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillText('CP', cpX - 8, cy + 23);
+}
 
-    // Boat-tail
-    if (r.boattail.enabled) {
-      const Rbt = (r.boattail.rearDia / 2) * scale;
-      const xBtEnd = xBodyEnd + r.boattail.length * scale;
-      ctx.strokeStyle = '#22d3ee';
+/** Draws a closed profile symmetric about the center line. fn(t) -> [px, radiusPx]. */
+function outline(ctx, steps, fn, cy) {
+  const top = [], bottom = [];
+  for (let i = 0; i <= steps; i++) {
+    const [px, r] = fn(i / steps);
+    top.push([px, cy - r]); bottom.push([px, cy + r]);
+  }
+  ctx.beginPath();
+  top.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+  bottom.reverse().forEach(([x, y]) => ctx.lineTo(x, y));
+  ctx.closePath();
+  ctx.stroke();
+}
+
+function drawRear(ctx, canvas, a) {
+  const cx = canvas.width / 2, cy = canvas.height / 2;
+  const finsets = a.layout.items.flatMap(it => it.children.filter(c => c.comp.type === 'finset'));
+  const maxSpan = Math.max(0, ...finsets.map(f => analyzeFinGeometry(f.comp).span));
+  const scale = Math.min(canvas.width, canvas.height) / Math.max(a.D * 4.5, (a.D / 2 + maxSpan) * 2.6);
+  const R = (a.D / 2) * scale;
+  ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+  finsets.forEach((f, idx) => {
+    const k = f.comp;
+    const geom = analyzeFinGeometry(k);
+    const pr = f.parentR * scale;
+    ctx.strokeStyle = k.id === state.selectedComp ? '#ffffff' : FIN_COLORS[idx % FIN_COLORS.length];
+    ctx.lineWidth = Math.max(2.5, (k.thickness / 10) * scale);
+    const rot = ((k.rotationDeg || 0) * Math.PI) / 180;
+    for (let i = 0; i < k.count; i++) {
+      const ang = rot + (i * Math.PI * 2) / k.count;
       ctx.beginPath();
-      ctx.moveTo(xBodyEnd, cy - R); ctx.lineTo(xBtEnd, cy - Rbt);
-      ctx.lineTo(xBtEnd, cy + Rbt); ctx.lineTo(xBodyEnd, cy + R);
+      ctx.moveTo(cx + Math.cos(ang) * pr, cy + Math.sin(ang) * pr);
+      ctx.lineTo(cx + Math.cos(ang) * (pr + geom.span * scale), cy + Math.sin(ang) * (pr + geom.span * scale));
       ctx.stroke();
     }
-
-    // Aletas Principais & Superiores
-    const drawFinPoly = (x0, pts, col) => {
-      ctx.strokeStyle = col; ctx.fillStyle = col + '28';
-      [-1, 1].forEach(sign => {
-        ctx.beginPath();
-        pts.forEach((p, i) => {
-          const px = x0 + p[0] * scale, py = cy + sign * (R + p[1] * scale);
-          if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-        });
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-      });
-    };
-    const xF0 = xBodyEnd - (r.fins.posFromBase + a.finGeom.rootChord) * scale;
-    drawFinPoly(xF0, a.finGeom.pts, '#f59e0b');
-    if (r.upperfins.enabled && a.ufinGeom) {
-      drawFinPoly(ox + r.upperfins.posFromTip * scale, a.ufinGeom.pts, '#a78bfa');
-    }
-
-    // Símbolos Oficiais OpenRocket: CG & CP
-    const cgX = ox + a.cgRef * scale, cpX = ox + a.cp * scale;
-    ctx.fillStyle = '#38bdf8'; ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.arc(cgX, cy, 9, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(cgX, cy); ctx.arc(cgX, cy, 9, 0, Math.PI / 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(cgX, cy); ctx.arc(cgX, cy, 9, Math.PI, Math.PI * 1.5); ctx.fill();
-    ctx.fillText('CG', cgX - 8, cy - 15);
-
-    ctx.strokeStyle = '#f43f5e'; ctx.fillStyle = '#f43f5e';
-    ctx.beginPath(); ctx.arc(cpX, cy, 9, 0, Math.PI * 2); ctx.stroke();
-    ctx.beginPath(); ctx.arc(cpX, cy, 3.5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillText('CP', cpX - 8, cy + 23);
-  } else {
-    // 2D Vista Traseira (mostra rotação das aletas em torno do corpo)
-    const cx = canvas.width / 2, cy = canvas.height / 2;
-    const scale = Math.min(canvas.width, canvas.height) / (a.D * 4.5);
-    const R = (a.D / 2) * scale;
-    ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
-
-    const drawRear = (f, spanCm, col) => {
-      ctx.strokeStyle = col; ctx.lineWidth = Math.max(2.5, (f.thickness / 10) * scale);
-      const rot = ((f.rotationDeg || 0) * Math.PI) / 180;
-      for (let i = 0; i < f.count; i++) {
-        const ang = rot + (i * Math.PI * 2) / f.count;
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
-        ctx.lineTo(cx + Math.cos(ang) * (R + spanCm * scale), cy + Math.sin(ang) * (R + spanCm * scale));
-        ctx.stroke();
-      }
-    };
-    drawRear(r.fins, a.finGeom.span, '#f59e0b');
-    if (r.upperfins.enabled && a.ufinGeom) drawRear(r.upperfins, a.ufinGeom.span, '#a78bfa');
-  }
+  });
 }

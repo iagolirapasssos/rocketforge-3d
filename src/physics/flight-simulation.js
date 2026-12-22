@@ -1,23 +1,29 @@
 /**
- * Simulação de voo 2D com integrador Runge-Kutta 4 (haste, propulsão, apogeu, paraquedas).
+ * 2D flight simulation with a 4th-order Runge-Kutta integrator:
+ * launch rod, thrust, ISA atmosphere, wind, transonic drag, apogee and recovery.
+ * Each sample has a `phase` code: 'water' | 'co2' | 'thrust' | 'coast' | 'chute' | 'landed'.
  */
 import { state } from '../core/state.js';
-import { MOTORS } from '../data/motors.js';
+import { getRecovery } from '../core/components.js';
+import { getMotor } from '../data/motors.js';
 import { getISA } from './atmosphere.js';
-import { interpolateThrust } from './motor-thrust.js';
+import { burnedFraction, interpolateThrust } from './motor-thrust.js';
 import { computeRocketPhysics } from './rocket-physics.js';
 import { computePETThermodynamics, samplePETAt } from './water-rocket.js';
 
 export function runFlightSimulation(envOverride = null) {
   computeRocketPhysics();
   const isLiquid = state.config.propulsionMode !== 'solid';
-  const motor = MOTORS[state.config.motor.id];
+  const motor = getMotor(state.config.motor.id);
   const petThermo = isLiquid ? computePETThermodynamics() : null;
   const burnTime = isLiquid ? petThermo.burnTime : motor.burnTime;
 
   const env = envOverride || state.config.env;
-  const chute = state.config.chute;
+  const chute = getRecovery(state.config) || { enabled: false, diameter: 0, cd: 0, deployMode: 'apogee' };
   const g = 9.80665;
+  // Ejection delay of the selected motor ('P' = plugged: no ejection).
+  const delayVal = state.config.motor.delay;
+  const motorDelay = typeof delayVal === 'number' ? delayVal : Infinity;
   const areaRef = Math.PI * Math.pow((state.aeroMetrics.D / 100) / 2, 2);
   const areaChute = Math.PI * Math.pow((chute.diameter / 100) / 2, 2);
   const rodRad = ((90 - env.elevationAngle) * Math.PI) / 180;
@@ -41,7 +47,7 @@ export function runFlightSimulation(envOverride = null) {
       return { thrust: s.thrust, mass, stabCal, waterFrac: s.waterFrac };
     } else {
       const thrust = interpolateThrust(state.config.motor.id, time);
-      const frac = Math.min(1, Math.max(0, time / Math.max(0.01, motor.burnTime)));
+      const frac = burnedFraction(state.config.motor.id, time);
       const mass = (state.aeroMetrics.totalMassWet - motor.propMass * frac) / 1000;
       const stabCal = state.aeroMetrics.stabilityWet + frac * (state.aeroMetrics.stabilityDry - state.aeroMetrics.stabilityWet);
       return { thrust, mass, stabCal, waterFrac: 0 };
@@ -91,7 +97,7 @@ export function runFlightSimulation(envOverride = null) {
       else { ax = aAlong * dirX; ay = aAlong * dirY; }
       alpha = 0;
     } else if (env.vacuum) {
-      // No vácuo, mantém alinhado ao vetor velocidade (balística pura)
+      // In vacuum the rocket stays aligned with its velocity (pure ballistics)
       alpha = 0;
     } else if (!isChuteOpen) {
       const stabCal = prop.stabCal;
@@ -122,7 +128,7 @@ export function runFlightSimulation(envOverride = null) {
   const maxTime = 180;
   while (t <= maxTime) {
     const dt = t < burnTime + 0.05 ? 0.002 : 0.01;
-    const [x, y, vx, vy, theta, omega] = rkState;
+    const [x, y, vx, vy, theta] = rkState;
     const speed = Math.hypot(vx, vy);
     const isa = getISA(y);
     const mach = speed / isa.speedOfSound;
@@ -148,14 +154,16 @@ export function runFlightSimulation(envOverride = null) {
     if (chute.enabled && !chuteDeployed) {
       if (chute.deployMode === 'apogee' && apogeeReached) {
         chuteDeployed = true; chuteDeployTime = t; events.chute = t;
-      } else if (chute.deployMode === 'delay' && t >= burnTime + (isLiquid ? 2.5 : motor.delay)) {
+      } else if (chute.deployMode === 'delay' && t >= burnTime + (isLiquid ? 2.5 : motorDelay)) {
+        chuteDeployed = true; chuteDeployTime = t; events.chute = t;
+      } else if (chute.deployMode === 'altitude' && apogeeReached && y <= (chute.deployAltitude || 100)) {
         chuteDeployed = true; chuteDeployTime = t; events.chute = t;
       }
     }
 
-    let phase = isLiquid ? (state.config.propulsionMode === 'vinegar' ? 'JATO CO₂/VINAGRE' : 'JATO DE ÁGUA') : 'PROPULSÃO';
-    if (chuteDeployed) phase = 'PARAQUEDAS';
-    else if (t > burnTime) phase = 'VOO BALÍSTICO';
+    let phase = isLiquid ? (state.config.propulsionMode === 'vinegar' ? 'co2' : 'water') : 'thrust';
+    if (chuteDeployed) phase = 'chute';
+    else if (t > burnTime) phase = 'coast';
 
     if (stepCount % (dt < 0.005 ? 8 : 2) === 0) {
       const visTheta = env.vacuum && speed > 0.5 ? Math.atan2(vx, vy) : theta;
@@ -181,7 +189,7 @@ export function runFlightSimulation(envOverride = null) {
         speed: Math.hypot(rkState[2], rkState[3]),
         mach: Math.hypot(rkState[2], rkState[3]) / isa.speedOfSound,
         accG: 0, thrust: 0, theta: rkState[4], waterFrac: 0,
-        chuteOpen: chuteDeployed, phase: 'POUSADO'
+        chuteOpen: chuteDeployed, phase: 'landed'
       });
       break;
     }

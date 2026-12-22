@@ -1,17 +1,19 @@
 ---
-name: Problema
-about: Algo não funciona como deveria
+name: Bug report
+about: Something does not work as it should
 labels: bug
 ---
 
-**O que aconteceu**
+**What happened**
 
-**O que era esperado**
+**What you expected**
 
-**Como reproduzir**
+**How to reproduce**
 1.
 2.
 
-**Navegador e aparelho** (ex.: Chrome 131 no Android)
+**Browser and device** (for example: Chrome 131 on Android)
 
-**Print ou erro do console** (se tiver)
+**App version** (shown under the logo, for example v2.0.0)
+
+**Screenshot or console error** (if any)

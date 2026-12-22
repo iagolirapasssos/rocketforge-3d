@@ -1,5 +1,5 @@
 /**
- * Câmeras do editor e troca entre vista 3D e vistas 2D.
+ * Editor cameras and switching between the 3D view and the 2D views.
  */
 import { onWindowResize } from '../app/loop.js';
 import { state } from '../core/state.js';

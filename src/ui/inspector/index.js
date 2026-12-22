@@ -1,35 +1,47 @@
 /**
- * Inspetor de propriedades (painel direito). Cada peça tem seu painel em ./panels/.
+ * Property inspector (right panel). Each component type has its own panel in ./panels/.
+ * To support a new component type, add a panel file and register it in INSPECTOR_PANELS.
  */
 import { state } from '../../core/state.js';
-import { MATERIALS } from '../../data/materials.js';
-import { renderBoattailPanel } from './panels/boattail.js';
-import { renderBodyPanel } from './panels/body.js';
-import { renderChutePanel } from './panels/chute.js';
+import { findComponent } from '../../core/components.js';
+import { renderBodyTubePanel } from './panels/bodytube.js';
+import { renderCustomPanel } from './panels/custom.js';
 import { renderEnvPanel } from './panels/env.js';
-import { renderFinsPanel } from './panels/fins.js';
+import { renderFinSetPanel } from './panels/finset.js';
+import { renderInnerTubePanel } from './panels/innertube.js';
+import { renderLaunchLugPanel } from './panels/launchlug.js';
+import { renderMassPanel } from './panels/mass.js';
 import { renderMotorPanel } from './panels/motor.js';
-import { renderNosePanel } from './panels/nose.js';
-import { renderPayloadPanel } from './panels/payload.js';
-import { renderUpperfinsPanel } from './panels/upperfins.js';
+import { renderNoseConePanel } from './panels/nosecone.js';
+import { renderParachutePanel } from './panels/parachute.js';
+import { renderRocketPanel } from './panels/rocket.js';
+import { renderTransitionPanel } from './panels/transition.js';
 
+/** Panels for component types (receive the component) and for the fixed tree entries. */
 const INSPECTOR_PANELS = {
-  nose: renderNosePanel,
-  body: renderBodyPanel,
-  boattail: renderBoattailPanel,
-  upperfins: renderUpperfinsPanel,
-  fins: renderFinsPanel,
+  nosecone: renderNoseConePanel,
+  bodytube: renderBodyTubePanel,
+  transition: renderTransitionPanel,
+  finset: renderFinSetPanel,
+  launchlug: renderLaunchLugPanel,
+  innertube: renderInnerTubePanel,
+  mass: renderMassPanel,
+  parachute: renderParachutePanel,
+  custom: renderCustomPanel,
+  rocket: renderRocketPanel,
   motor: renderMotorPanel,
-  chute: renderChutePanel,
-  payload: renderPayloadPanel,
   env: renderEnvPanel,
 };
 
 export function renderInspector() {
   const box = document.getElementById('inspector-content');
   const title = document.getElementById('inspector-title');
-  const matOpts = Object.entries(MATERIALS).map(([k, v]) => ({ v: k, l: v.name }));
-
-  const panel = INSPECTOR_PANELS[state.selectedComp];
-  if (panel) panel({ box, title, matOpts });
+  const found = findComponent(state.config, state.selectedComp);
+  if (!found && !['rocket', 'motor', 'env'].includes(state.selectedComp)) {
+    state.selectedComp = state.config.components[0]?.id || 'rocket';
+    return renderInspector();
+  }
+  const key = found ? found.comp.type : state.selectedComp;
+  const panel = INSPECTOR_PANELS[key];
+  if (panel) panel({ box, title, comp: found?.comp, parent: found?.parent });
 }

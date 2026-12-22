@@ -1,9 +1,12 @@
 /**
- * Texturas procedurais, materiais PBR e etiquetas (sprites) do motor 3D.
+ * Materials for the 3D view: realistic PBR materials (see textures.js), decorative
+ * paint schemes and the CG / CP label sprites.
  */
 import { state } from '../core/state.js';
 import { MATERIALS, SURFACE_FINISH } from '../data/materials.js';
+import { getMaterialTextures, sizedTexture } from './textures.js';
 
+/** Decorative paint schemes (NASA stripes, V-2 checkers, riveted panels). */
 function createProceduralTexture(type, hexColor) {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
@@ -55,24 +58,63 @@ function createProceduralTexture(type, hexColor) {
   return tex;
 }
 
-export function makePBRMaterial(partKey, matKey, hexColor, texType = 'none', isCutaway = false) {
+/**
+ * Physically based material for a rocket part.
+ * @param {string} partKey component id (for user-uploaded textures)
+ * @param {string} matKey key of MATERIALS
+ * @param {string} hexColor component color
+ * @param {string} texType 'auto' (realistic material) | 'none' (painted) | decorative preset | 'custom'
+ * @param {boolean} isCutaway semi-transparent X-ray look
+ * @param {{u: number, v: number}|{perMeter: true}} [size] part size in cm (u around, v along) or
+ *        perMeter for geometries whose UVs are in meters (fins), so textures keep their real scale.
+ */
+export function makePBRMaterial(partKey, matKey, hexColor, texType = 'none', isCutaway = false, size = null) {
   const m = MATERIALS[matKey] || MATERIALS.matte;
   const fin = SURFACE_FINISH[state.config.finish] || SURFACE_FINISH.regular;
-  let map = null;
-  if (texType === 'custom' && state.customTextures[partKey]) map = state.customTextures[partKey];
-  else if (texType && texType !== 'none') map = createProceduralTexture(texType, hexColor);
-  else if (matKey === 'carbon') map = createProceduralTexture('carbon', hexColor);
-  else if (matKey === 'aluminum') map = createProceduralTexture('brushed', hexColor);
+  const repeatFor = (tileCm) => size?.perMeter ? [100 / tileCm, 100 / tileCm] : size ? [size.u / tileCm, size.v / tileCm] : [2, 2];
+
+  // Which realistic recipe applies: the material itself, a painted surface, or a legacy preset mapped to a material.
+  let recipeMat = null;
+  if (texType === 'plain') recipeMat = null; // geometry without UVs (imported parts)
+  else if (texType === 'auto') recipeMat = matKey;
+  else if (texType === 'none') recipeMat = m.transparent ? null : (matKey === 'matte' ? 'matte' : 'glossy');
+  else if (texType === 'carbon') recipeMat = 'carbon';
+  else if (texType === 'brushed') recipeMat = 'aluminum';
 
   const opts = {
-    color: map ? 0xffffff : new THREE.Color(hexColor),
-    map,
+    color: new THREE.Color(hexColor),
     roughness: Math.min(0.95, (m.roughness + fin.rough) * 0.5),
-    metalness: texType === 'brushed' ? 0.85 : m.metalness,
+    metalness: m.metalness,
     clearcoat: fin.clearcoat,
     clearcoatRoughness: 0.14,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
   };
+
+  if (texType === 'custom' && state.customTextures[partKey]) {
+    opts.map = state.customTextures[partKey];
+    opts.color = new THREE.Color(0xffffff);
+  } else if (['nasa', 'checkered', 'rivets'].includes(texType)) {
+    opts.map = createProceduralTexture(texType, hexColor);
+    opts.color = new THREE.Color(0xffffff);
+    const paint = getMaterialTextures('glossy');
+    if (paint) { opts.bumpMap = sizedTexture(paint.bumpMap, ...repeatFor(paint.tileCm)); opts.bumpScale = 0.0006; }
+  } else if (recipeMat) {
+    const tx = getMaterialTextures(recipeMat);
+    if (tx) {
+      const [ru, rv] = repeatFor(tx.tileCm);
+      opts.map = sizedTexture(tx.map, ru, rv);
+      opts.bumpMap = sizedTexture(tx.bumpMap, ru, rv);
+      opts.roughnessMap = sizedTexture(tx.roughnessMap, ru, rv);
+      opts.bumpScale = recipeMat === 'carbon' ? 0.0004 : recipeMat === 'kraft' || recipeMat === 'balsa' ? 0.0012 : 0.0007;
+      opts.roughness = 1.0; // roughnessMap holds the values
+      // Natural materials show their own color; the component color only tints them when painted ('none').
+      if (tx.natural && texType !== 'none') opts.color = new THREE.Color(0xffffff);
+      if (recipeMat === 'aluminum') opts.metalness = 0.9;
+      if (recipeMat === 'carbon') { opts.clearcoat = Math.max(opts.clearcoat, 0.8); opts.metalness = 0.25; }
+      if (['kraft', 'balsa', 'plywood', 'matte'].includes(recipeMat) && texType === 'auto') opts.clearcoat = 0;
+    }
+  }
+
   if (isCutaway) { opts.transparent = true; opts.opacity = 0.22; opts.depthWrite = false; }
   else if (m.transparent) { opts.transparent = true; opts.opacity = m.opacity; }
   return new THREE.MeshPhysicalMaterial(opts);

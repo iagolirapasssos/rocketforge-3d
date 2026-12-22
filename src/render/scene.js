@@ -1,7 +1,10 @@
 /**
- * Cria a cena Three.js: renderizador, luzes, ambientes do editor e da simulação, base de lançamento e fumaça.
+ * Builds the Three.js scene: renderer, lights, editor and simulation environments,
+ * launch pad and smoke. Without WebGL the scene graph is still created (so every
+ * module keeps working) and only the 3D drawing is skipped.
  */
 import { animate, onWindowResize } from '../app/loop.js';
+import { state } from '../core/state.js';
 import { SMOKE_COUNT, gfx } from './context.js';
 import { createLabelSprite } from './materials.js';
 
@@ -27,26 +30,43 @@ export function initThree() {
   gfx.camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.01, 6000);
   gfx.camera.position.set(0.55, 0.35, 0.85);
 
-  gfx.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-  gfx.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-  gfx.renderer.setSize(container.clientWidth, container.clientHeight);
-  gfx.renderer.shadowMap.enabled = true;
-  gfx.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  gfx.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  gfx.renderer.toneMappingExposure = 1.18;
-  container.appendChild(gfx.renderer.domElement);
+  try {
+    gfx.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  } catch (err) {
+    gfx.renderer = null;
+    state.webglAvailable = false;
+    console.warn('WebGL is not available, 3D view disabled:', err?.message || err);
+  }
+  let controlsElement;
+  if (gfx.renderer) {
+    gfx.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    gfx.renderer.setSize(container.clientWidth, container.clientHeight);
+    gfx.renderer.shadowMap.enabled = true;
+    gfx.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    gfx.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    gfx.renderer.toneMappingExposure = 1.18;
+    container.appendChild(gfx.renderer.domElement);
+    controlsElement = gfx.renderer.domElement;
+  } else {
+    document.getElementById('webgl-warning')?.classList.remove('hidden');
+    controlsElement = document.createElement('div');
+  }
 
-  // Studio Environment PMREM
-  const pmrem = new THREE.PMREMGenerator(gfx.renderer);
+  // Studio environment map (PMREM) for realistic reflections
+  const pmrem = gfx.renderer ? new THREE.PMREMGenerator(gfx.renderer) : null;
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x1e293b);
   const p1 = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }));
   p1.position.set(6, 6, 6); p1.lookAt(0, 0, 0); envScene.add(p1);
   const p2 = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide }));
   p2.position.set(-6, 3, -5); p2.lookAt(0, 0, 0); envScene.add(p2);
-  gfx.scene.environment = pmrem.fromScene(envScene).texture;
+  if (pmrem) {
+    gfx.envDefault = pmrem.fromScene(envScene).texture;
+    gfx.envStudio = pmrem.fromScene(buildStudioEnvironment()).texture;
+    gfx.scene.environment = gfx.envDefault;
+  }
 
-  gfx.controls = new THREE.OrbitControls(gfx.camera, gfx.renderer.domElement);
+  gfx.controls = new THREE.OrbitControls(gfx.camera, controlsElement);
   gfx.controls.enableDamping = true;
   gfx.controls.dampingFactor = 0.07;
 
@@ -54,25 +74,38 @@ export function initThree() {
   const dirLight = new THREE.DirectionalLight(0xffffff, 1.35);
   dirLight.position.set(8, 15, 10);
   dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(2048, 2048);
+  dirLight.shadow.bias = -0.0004;
   gfx.scene.add(dirLight);
+  gfx.keyLight = dirLight;
   const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.65);
   rimLight.position.set(-8, 4, -8);
   gfx.scene.add(rimLight);
 
-  // Ambiente Editor
+  // Editor environment
   gfx.editorEnvGroup = new THREE.Group();
   const gridHelper = new THREE.GridHelper(3.0, 30, 0x38bdf8, 0x1e293b);
   gridHelper.position.y = -0.002;
   gfx.editorEnvGroup.add(gridHelper);
+  gfx.gridHelper = gridHelper;
+  // Ground that only shows shadows, used by the realistic render mode
+  gfx.photoGround = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
+  gfx.photoGround.rotation.x = -Math.PI / 2;
+  gfx.photoGround.position.y = -0.0025;
+  gfx.photoGround.receiveShadow = true;
+  gfx.photoGround.visible = false;
+  gfx.editorEnvGroup.add(gfx.photoGround);
   const studioBase = new THREE.Mesh(
     new THREE.CylinderGeometry(0.45, 0.48, 0.012, 48),
     new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.7, metalness: 0.3 })
   );
   studioBase.position.y = -0.008;
+  studioBase.receiveShadow = true;
   gfx.editorEnvGroup.add(studioBase);
+  gfx.studioBase = studioBase;
   gfx.scene.add(gfx.editorEnvGroup);
 
-  // Ambiente Simulação (Anéis até 700m)
+  // Simulation environment (distance rings up to 700 m)
   gfx.simEnvGroup = new THREE.Group();
   gfx.simEnvGroup.visible = false;
   const groundMesh = new THREE.Mesh(
@@ -115,7 +148,7 @@ export function initThree() {
   padGroup.add(gfx.padRodMesh);
   gfx.simEnvGroup.add(padGroup);
 
-  // Fumaça
+  // Smoke
   gfx.smokeGeo = new THREE.BufferGeometry();
   gfx.smokePositions = new Float32Array(SMOKE_COUNT * 3);
   for (let i = 0; i < SMOKE_COUNT; i++) gfx.smokePositions[i * 3 + 1] = -100;
@@ -136,4 +169,25 @@ export function initThree() {
 
   window.addEventListener('resize', onWindowResize);
   animate();
+}
+
+/**
+ * Photo studio used for reflections in the realistic render mode:
+ * a large soft box above, two strip lights on the sides and a dim floor.
+ */
+function buildStudioEnvironment() {
+  const env = new THREE.Scene();
+  env.background = new THREE.Color(0x0b0f17);
+  const box = (w, h, color, intensity, pos) => {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(intensity), side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+    mesh.position.set(...pos);
+    mesh.lookAt(0, 1, 0);
+    env.add(mesh);
+  };
+  box(8, 8, 0xffffff, 1.6, [0, 9, 2]);       // top soft box
+  box(2, 10, 0xfff4e6, 2.2, [-7, 3, 3]);     // warm strip left
+  box(2, 10, 0xe6f0ff, 2.0, [7, 3, -2]);     // cool strip right
+  box(20, 20, 0x1e293b, 0.6, [0, -4, 0]);    // floor bounce
+  return env;
 }

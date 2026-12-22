@@ -1,5 +1,5 @@
 /**
- * Objetos Three.js compartilhados (cena, câmera, malhas do foguete, fumaça...).
+ * Shared Three.js objects (scene, camera, rocket meshes, smoke...).
  * Criados em render/scene.js e render/rocket-model.js.
  */
 export const gfx = {
@@ -23,6 +23,12 @@ export const gfx = {
   smokePositions: null,
   smokeMat: null,
   smokeIndex: 0,
+  keyLight: null,
+  gridHelper: null,
+  studioBase: null,
+  photoGround: null,
+  envDefault: null,
+  envStudio: null,
 };
 
 export const SMOKE_COUNT = 180;

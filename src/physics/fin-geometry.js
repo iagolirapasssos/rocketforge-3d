@@ -1,14 +1,11 @@
 /**
- * Geometria das aletas: área, centróide, corda média aerodinâmica (MAC) e CP local.
+ * Fin geometry: area, centroid, mean aerodynamic chord (MAC) and local CP.
+ * Works for trapezoidal, elliptical and freeform outlines.
  */
+import { finOutline } from '../core/shapes.js';
+
 export function analyzeFinGeometry(fins) {
-  let pts;
-  if (fins.mode === 'freeform' && fins.points && fins.points.length >= 3) {
-    pts = fins.points;
-  } else {
-    const Cr = fins.rootChord, Ct = fins.tipChord, S = fins.span, Xr = fins.sweep;
-    pts = [[0, 0], [Xr, S], [Xr + Ct, S], [Cr, 0]];
-  }
+  const pts = finOutline(fins);
   let area2 = 0, cx = 0, cy = 0, maxY = 0, maxX = 0;
   for (let i = 0; i < pts.length; i++) {
     const [x0, y0] = pts[i];

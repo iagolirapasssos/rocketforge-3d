@@ -1,5 +1,5 @@
 /**
- * Atmosfera padrão internacional (ISA).
+ * International Standard Atmosphere (ISA): temperature, pressure, density and speed of sound.
  */
 export function getISA(altitude) {
   const h = Math.max(0, altitude);

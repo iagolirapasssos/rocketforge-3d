@@ -1,4 +1,4 @@
-/* Estilos globais do RocketForge 3D (o restante vem das classes do Tailwind no HTML). */
+/* Global styles of RocketForge 3D (everything else uses Tailwind classes in the HTML). */
 * { box-sizing: border-box; }
 body {
   margin: 0; padding: 0;

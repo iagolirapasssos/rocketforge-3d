@@ -1,15 +1,14 @@
-name: Testar e publicar no GitHub Pages
+name: Test and deploy to GitHub Pages
 
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages-${{ github.ref }}
@@ -25,17 +24,22 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Testes de física
+      - name: Tests (physics, components, motors, OpenRocket, languages, PWA and version)
         run: npm test
-      - name: Imports e exports dos módulos
+      - name: Module imports and exports
         run: npm run check
       - name: ESLint
         run: npm run lint
+      - name: Single-file build
+        run: npm run build:single
 
   deploy:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -46,11 +50,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Montar o site
+      - name: Build the site
         run: |
           npm run build:single
           mkdir _site
-          cp -r index.html styles src _site/
+          cp -r index.html manifest.webmanifest sw.js styles src icons _site/
           cp dist/rocketforge-3d.html _site/rocketforge-3d-offline.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
@@ -59,3 +63,26 @@ jobs:
           path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  release:
+    # Pushing a version tag (vX.Y.Z) publishes a GitHub Release with the single-file app.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:single
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp dist/rocketforge-3d.html "rocketforge-3d-${GITHUB_REF_NAME}.html"
+          gh release create "$GITHUB_REF_NAME" "rocketforge-3d-${GITHUB_REF_NAME}.html" \
+            --title "RocketForge 3D ${GITHUB_REF_NAME}" --generate-notes

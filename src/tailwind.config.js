@@ -1,4 +1,4 @@
-// Configuração do Tailwind (CDN). Carregado como script clássico antes do CSS ser gerado.
+// Tailwind (CDN) configuration. Loaded as a classic script before the CSS is generated.
 tailwind.config = {
   darkMode: 'class',
   theme: {

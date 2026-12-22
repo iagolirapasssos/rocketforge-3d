@@ -1,77 +1,114 @@
 # RocketForge 3D
 
-Criador de foguetes em 3D e simulador de física no navegador, inspirado no [OpenRocket](https://openrocket.info/). Monte o foguete peça por peça, veja CG, CP e estabilidade em tempo real, lance numa simulação 3D e analise a telemetria do voo.
+Design model rockets in 3D, check their stability and simulate the flight, right in the browser.
+Inspired by [OpenRocket](https://openrocket.info/).
 
-**Site:** https://iagolirapasssos.github.io/rocketforge-3d/
+**Open the app:** https://iagolirapasssos.github.io/rocketforge-3d/
 
-## O que ele faz
+You can install it as an app (button **Install app** in the top bar, or "Install" / "Add to Home
+screen" in your browser menu). Once installed it also works offline.
 
-- **Editor 3D e 2D:** nariz, fuselagem (inclusive garrafa PET 2 L), boat-tail, aletas principais e superiores, motor, paraquedas e carga útil, com materiais PBR e texturas.
-- **Física:** massas e CG, centro de pressão pelo método de Barrowman, estabilidade em calibres e arrasto.
-- **Propulsão:** motores sólidos comerciais, foguete de água com ar comprimido e foguete de vinagre com bicarbonato (CO2).
-- **Simulação de voo:** integrador Runge-Kutta 4 com haste de lançamento, atmosfera ISA, vento, modo vácuo e paraquedas.
-- **Telemetria:** gráficos de altitude, velocidade, aceleração e trajetória, com eventos de voo.
-- **Exportação:** projeto OpenRocket (.ork), STL para impressão 3D, gabarito das aletas em SVG 1:1 e dados de voo em CSV.
+The interface is in **English** (default), **Português** and **Español**.
 
-## Rodar no computador
+## What it does
 
-O app usa módulos JavaScript (ES modules), então precisa de um servidor local. Abrir o `index.html` com duplo clique não funciona.
+- **Free rocket design, like OpenRocket.** Build the rocket from parts: nose cone, body tubes,
+  transitions, fin sets (trapezoidal, elliptical or freeform), launch lugs, inner tubes and motor
+  mounts, mass components, parachutes. Move, duplicate and delete parts, with undo and redo.
+- **3D parts from other tools.** Import STL, OBJ or glTF/GLB files, attach them to any body tube,
+  and set their scale, position, rotation and mass.
+- **Hundreds of real motors.** 789 motors from [ThrustCurve.org](https://www.thrustcurve.org/)
+  (classes A to O) with their measured thrust curves. Filter by class, maker and diameter, see a
+  flight prediction before you choose, and import your own RASP `.eng` files.
+- **Water and vinegar rockets.** PET bottle rockets powered by water and compressed air, or by the
+  CO2 from vinegar and baking soda.
+- **Physics.** Barrowman center of pressure, center of gravity, stability in calibers, ISA
+  atmosphere, transonic drag and an RK4 flight simulation with launch rod, wind and parachute.
+- **Realistic rendering.** Procedural textures for each material (cardboard, balsa, plywood,
+  carbon fiber, fiberglass, aluminum, 3D print), a studio mode with soft shadows, and high
+  resolution PNG export.
+- **Fabrication.** Export to OpenRocket (`.ork`) and import from it, 3D printing STL at 1:1 scale
+  in millimeters, and laser cutting SVG templates for the fins.
+- **Telemetry.** Charts of altitude, speed, acceleration, thrust and trajectory, and CSV export.
+
+There is also a single-file version (`rocketforge-3d-offline.html`) that opens without a server,
+for example inside an App Inventor or Kodular WebView. Each release on GitHub has it attached.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org/) 20.11 or newer.
 
 ```bash
 git clone https://github.com/iagolirapasssos/rocketforge-3d.git
 cd rocketforge-3d
 npm install
-npm run dev
+npm run dev        # opens a local server on http://localhost:8080
 ```
 
-Depois abra http://localhost:8080 no navegador.
+ES modules do not load from `file://`, so use `npm run dev` (or any static server).
 
-Para ter tudo em um único arquivo HTML, que abre com duplo clique ou dentro de uma WebView (App Inventor, Kodular), rode `npm run build:single`. O arquivo sai em `dist/rocketforge-3d.html`. O site também publica essa versão em `rocketforge-3d-offline.html`.
+## Useful commands
 
-## Estrutura
-
-```
-index.html          interface (HTML + classes Tailwind)
-styles/main.css     estilos globais
-src/
-  main.js           ponto de entrada
-  core/             estado global da aplicação
-  data/             materiais, motores e foguetes prontos
-  physics/          química, aerodinâmica, atmosfera e simulação de voo (sem DOM)
-  render/           cena Three.js, modelo 3D do foguete, vistas 2D e animação do voo
-  ui/               HUD, árvore de peças, inspetor (um painel por peça), editor de aletas, telemetria
-  io/               exportação e importação (.ork, .stl, .svg, .csv)
-  app/              controle das abas, laço de animação e eventos da interface
-tests/              testes de regressão da física
-scripts/            verificação dos módulos e build em arquivo único
-```
-
-A explicação de cada módulo e de como os dados circulam está em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
-
-## Comandos
-
-| Comando | O que faz |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | Servidor local em http://localhost:8080 |
-| `npm test` | Testes da física, comparando com os resultados da versão original |
-| `npm run check` | Confere se todos os módulos carregam e se os imports existem |
+| `npm run dev` | Local server with no cache |
+| `npm test` | Physics, components, motors, OpenRocket, languages, PWA and version tests |
+| `npm run check` | Checks that every module loads and every import exists |
 | `npm run lint` | ESLint |
-| `npm run build:single` | Gera `dist/rocketforge-3d.html` em arquivo único |
+| `npm run build:single` | Builds `dist/rocketforge-3d.html`, the whole app in one file |
+| `npm run build:motors` | Rebuilds the motor catalogue from `thrustcurve-db` |
+| `npm run version:stamp` | Copies the version from `package.json` to every file and rebuilds `sw.js` |
 
-## Contribuir
+## Versions
 
-Contribuições são bem-vindas. Leia o [CONTRIBUTING.md](CONTRIBUTING.md) para ver como o código está organizado, como adicionar uma peça, um motor ou um foguete pronto, e como abrir um pull request.
+The version lives in `package.json`. To publish a new one:
 
-## Bibliotecas
+```bash
+npm version minor          # or patch / major: updates every file and creates the tag vX.Y.Z
+git push --follow-tags
+```
 
-[Three.js](https://threejs.org/) r128, [Tailwind CSS](https://tailwindcss.com/) (CDN), [JSZip](https://stuk.github.io/jszip/) e os ícones [Material Symbols](https://fonts.google.com/icons), todos carregados por CDN.
+Pushing the tag runs the tests and creates a GitHub Release with the single-file app. Every file
+loaded by the page carries `?v=X.Y.Z` and the offline cache is named after the version, so
+installed copies pick up the new version on their own.
 
-## Autor
+## Project layout
 
-Prof. Iago Lira · [YouTube](https://www.youtube.com/@prof.iagolira)
+```
+index.html              page layout (all text uses data-i18n keys)
+manifest.webmanifest    installable app settings
+sw.js                   service worker (generated, do not edit by hand)
+icons/                  app icons
+styles/main.css         styles that Tailwind does not cover
+src/
+  main.js               entry point
+  version.js            app version (generated)
+  app/                  controller, events, animation loop, PWA
+  core/                 state, component model and layout, shapes, undo/redo
+  data/                 example rockets, materials, motor catalogue
+  i18n/                 translation system and en/pt/es strings
+  physics/              aerodynamics, motors, atmosphere, water rockets, flight simulation
+  render/               three.js scene, 3D model, textures, studio mode, 2D blueprints
+  ui/                   component tree, inspector panels, motor picker, telemetry, fin editor
+  io/                   OpenRocket, STL, SVG, CSV, project files, 3D mesh import
+tests/                  node:test suites and fixtures
+scripts/                build and check scripts
+docs/ARCHITECTURE.md    how the pieces fit together
+```
 
----
+## Contributing
 
-### English
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and
+[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.
 
-RocketForge 3D is a browser-based 3D rocket designer and flight simulator inspired by OpenRocket. The code is split into ES modules under `src/` (physics, rendering, UI, import/export). Run `npm install && npm run dev` and open http://localhost:8080. See [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) to get started.
+## License
+
+RocketForge 3D is source-available under the
+[PolyForm Noncommercial License 1.0.0](LICENSE): free for personal use, study, research, schools
+and other noncommercial organizations. Commercial use needs a separate license, see
+[COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+
+Motor data comes from ThrustCurve.org. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+Rocketry involves real risks. Follow the safety code of your national rocketry association and
+the motor maker's instructions. Simulation results are estimates.

@@ -1,95 +1,87 @@
-# Arquitetura
+# Architecture
 
-O RocketForge 3D roda inteiro no navegador, sem servidor e sem etapa de build. O `index.html` carrega as bibliotecas por CDN (Three.js r128, OrbitControls, JSZip e Tailwind) e depois o ponto de entrada `src/main.js` como módulo ES. Cada arquivo de `src/` importa só o que usa.
+RocketForge 3D is a static web app made of ES modules. There is no framework and no build step
+for development; esbuild is only used to make the single-file version.
 
-## Fluxo de dados
+## Data flow
 
 ```
- interface (ui/, app/events.js)
-        │  muda state.config
-        ▼
- app/controller.js ── refreshAll() ──┬─> physics/rocket-physics.js  -> state.aeroMetrics (massa, CG, CP, estabilidade)
-                                     ├─> physics/flight-simulation.js -> state.simData / simSummary / simEvents
-                                     ├─> render/rocket-model.js      -> malhas em gfx.rocketGroup
-                                     ├─> ui/hud.js, ui/component-tree.js, ui/inspector/
-                                     └─> render/blueprint-2d.js, render/flight-visuals.js, ui/telemetry.js
- app/loop.js ── animate() a cada quadro: avança state.simTime e chama render/flight-visuals.js
+user action (src/app/events.js, src/ui/*)
+   -> pushHistory()                     src/core/history.js
+   -> change state.config               src/core/state.js
+   -> refreshAll()                      src/app/controller.js
+        -> updateTopHUD()               src/ui/hud.js   (runs computeRocketPhysics -> state.aeroMetrics)
+        -> renderComponentTree()        src/ui/component-tree.js
+        -> renderInspector()            src/ui/inspector/index.js
+        -> rebuildRocketMesh()          src/render/rocket-model.js   (3D)
+        -> updateFlightPreview()        src/ui/hud.js   (runs runFlightSimulation)
+        -> draw2DView()                 src/render/blueprint-2d.js   (2D views)
 ```
 
-1. Um controle da interface altera `state.config` (o projeto do foguete) e chama `refreshAll()`.
-2. `refreshAll()` recalcula a física, reconstrói o modelo 3D e redesenha os painéis da aba aberta.
-3. O laço de `app/loop.js` anima a simulação e renderiza a cena.
+## The design (`state.config`)
 
-## Estado compartilhado
+```js
+{
+  name, propulsionMode: 'solid' | 'pet' | 'vinegar', finish,
+  components: [                 // axial stack, nose first
+    { type: 'nosecone', ... },
+    { type: 'bodytube', ..., children: [ finset, launchlug, innertube, mass, parachute, custom ] },
+    { type: 'transition', ... },
+    ...
+  ],
+  motor: { id, delay, overhang },   // id from the motor catalogue
+  pet: { ... },                     // water and vinegar rockets
+  env: { elevationAngle, rodLength, windSpeed, vacuum, ... },
+}
+```
 
-| Objeto | Arquivo | Conteúdo |
-| --- | --- | --- |
-| `state` | `src/core/state.js` | Projeto (`config`), peça selecionada, aba atual, métricas aerodinâmicas, dados e controles da simulação |
-| `gfx` | `src/render/context.js` | Cena, câmera, renderizador, controles de órbita, grupos e malhas do foguete, fumaça |
+`layoutRocket(config, assets)` in `src/core/components.js` turns the design into positions:
+each axial part gets `x0` (cm from the nose tip), length and fore/aft diameters, and each child
+gets its own `x0` from `positionRef` (`top` or `bottom` of the parent) and `offset`. Physics,
+3D, 2D and exports all use this layout, so a part is always in the same place everywhere.
 
-Os módulos leem e escrevem diretamente nesses objetos (`state.simTime = 0`). Assim não há variáveis globais soltas e qualquer arquivo pode ser lido sozinho.
+Imported 3D parts keep their mesh in `state.assets[assetId]` (base64 data, triangle count,
+bounding box). Projects saved with **Save** (`src/io/project.js`) include these assets.
 
-## Módulos
+## Physics
 
-### `src/data/`
-| Arquivo | Conteúdo |
-| --- | --- |
-| `materials.js` | Materiais (densidade e aparência PBR), acabamentos superficiais e texturas |
-| `motors.js` | Motores sólidos com curvas de empuxo |
-| `presets.js` | Foguetes prontos e perfis de aletas livres |
+- `rocket-physics.js`: mass, CG and Barrowman CNα/CP for every part, stability in calibers,
+  drag coefficient.
+- `motor-thrust.js` and `src/data/motors.js`: thrust curves from ThrustCurve.org and `.eng` files.
+- `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets.
+- `atmosphere.js`: ISA standard atmosphere.
+- `flight-simulation.js`: RK4 integration with launch rod, wind, drag, parachute deployment
+  (apogee, motor delay or altitude) and landing. Phases: `water`, `co2`, `thrust`, `coast`,
+  `chute`, `landed`.
 
-### `src/physics/` (sem DOM, testável no Node)
-| Arquivo | Conteúdo |
-| --- | --- |
-| `propellant-chemistry.js` | Vinagre + bicarbonato: pressão de CO2 pela lei dos gases ideais e lei de Henry |
-| `water-rocket.js` | Termodinâmica do foguete PET: jato de líquido e pulso de gás |
-| `motor-thrust.js` | Interpolação da curva de empuxo |
-| `fin-geometry.js` | Área, centróide, corda média aerodinâmica e CP local das aletas |
-| `rocket-physics.js` | Massas, CG, CP de Barrowman, estabilidade e arrasto |
-| `atmosphere.js` | Atmosfera padrão internacional (ISA) |
-| `flight-simulation.js` | Voo 2D com Runge-Kutta 4: haste, propulsão, apogeu e paraquedas |
+## Rendering
 
-### `src/render/` (Three.js e canvas 2D)
-| Arquivo | Conteúdo |
-| --- | --- |
-| `context.js` | Objeto `gfx` com os objetos Three.js compartilhados |
-| `scene.js` | Renderizador, luzes, ambientes do editor e da simulação, base de lançamento, fumaça |
-| `materials.js` | Texturas procedurais, materiais PBR e etiquetas |
-| `rocket-model.js` | Monta o foguete 3D a partir de `state.config` |
-| `blueprint-2d.js` | Vistas 2D lateral e traseira no estilo OpenRocket |
-| `flight-visuals.js` | Trajetória e animação do voo |
-| `camera.js` | Câmeras do editor e troca entre 3D e 2D |
+- `scene.js`: three.js renderer, lights, environment maps; falls back to 2D when WebGL is off.
+- `rocket-model.js`: builds meshes from the layout; every mesh has `userData.compId` so clicks
+  and highlights map back to the component.
+- `textures.js` and `materials.js`: procedural PBR textures (color, bump and roughness maps)
+  sized to each part, so the grain and seams have a real scale.
+- `photo-mode.js`: studio look with soft shadows and high resolution PNG export.
 
-### `src/ui/`
-| Arquivo | Conteúdo |
-| --- | --- |
-| `hud.js` | Barra de métricas e prévia de voo |
-| `component-tree.js` | Árvore de peças (`COMP_LIST`) |
-| `form-controls.js` | Helpers de slider, select, cor e textura, e a ligação com `state.config` |
-| `inspector/index.js` | Escolhe o painel da peça selecionada em `INSPECTOR_PANELS` |
-| `inspector/panels/*.js` | Um painel por peça: nariz, fuselagem, boat-tail, aletas, aletas superiores, motor, paraquedas, carga útil, ambiente |
-| `fin-editor.js` | Editor de aletas livres (modal) |
-| `optimizer.js` | Auto-estabilização e otimizador de alcance |
-| `telemetry.js` | Aba Telemetria: cartões e gráficos |
-| `modals.js` | Abrir e fechar modais, notificações |
+## Languages
 
-### `src/io/`
-| Arquivo | Conteúdo |
-| --- | --- |
-| `openrocket.js` | Exporta e importa `.ork` |
-| `stl.js` | STL binário do foguete ou de uma peça |
-| `svg.js` | Gabarito das aletas em escala 1:1 |
-| `csv.js` | Telemetria em CSV |
-| `download.js` | Baixa um arquivo gerado no navegador |
+`src/i18n/index.js` exposes `t(key, params)`, `applyTranslations()` and `setLanguage()`.
+English is the default and the fallback. The chosen language is saved in `localStorage`
+(`rocketforge.lang`), and a `rf:languagechange` event makes the app rebuild generated text.
 
-### `src/app/`
-| Arquivo | Conteúdo |
-| --- | --- |
-| `controller.js` | `refreshAll`, troca de abas, lançamento |
-| `loop.js` | Laço de animação e redimensionamento |
-| `events.js` | Liga os botões fixos do `index.html` às ações |
+## Installable app and versions
 
-## Testes
+- `manifest.webmanifest` and `icons/` make the app installable.
+- `sw.js` (generated by `scripts/build-sw.mjs`) caches every app file and the CDN libraries.
+  App files are fetched from the network first and fall back to the cache offline; libraries
+  and fonts come from the cache. The cache name includes the version.
+- `src/app/pwa.js` registers the service worker and shows the **Install app** button.
+- The version is in `package.json`; `npm version` runs `scripts/stamp-version.mjs`, which writes
+  it to `src/version.js`, `manifest.webmanifest`, the `?v=` tags in `index.html` and `sw.js`.
+  A pushed tag `vX.Y.Z` creates a GitHub Release with the single-file build.
 
-- `tests/physics.test.mjs`: 24 cenários (6 foguetes prontos com variações de ângulo, vácuo, vento, paraquedas e lastro). Cada um é comparado com `tests/fixtures/physics-golden.json`, gerado a partir do `index.html` original de arquivo único. Assim a divisão em módulos não mudou nenhum resultado.
-- `scripts/check-modules.mjs`: carrega todos os módulos no Node para garantir que cada import existe.
+## Tests
+
+`tests/*.test.mjs` run with `node --test` and cover physics (golden results and a comparison with
+the original single-file app), the component model, the motor catalogue, OpenRocket round trips,
+translations, and the PWA/version files.

@@ -1,11 +1,10 @@
 /**
- * Química do propelente vinagre + bicarbonato (lei dos gases ideais + lei de Henry).
+ * Chemistry of the vinegar + baking soda propellant (CO2 rockets):
+ * ideal gas law plus CO2 dissolved in the liquid (Henry's law).
  */
-import { refreshAll } from '../app/controller.js';
 import { state } from '../core/state.js';
-import { showToast } from '../ui/modals.js';
 
-// 'follow' | 'side' | 'tower' | 'onboard'
+/** Pressure (PSI) produced by the vinegar + baking soda reaction in the PET bottle. */
 export function computeVinegarChemistry() {
   const pet = state.config.pet;
   const Vtot = pet.volumeL;
@@ -14,13 +13,17 @@ export function computeVinegarChemistry() {
   const nAcid = (Vliq * 1000 * (pet.vinegarAcidity / 100)) / 60.052;
   const nBicarb = pet.bakingSodaG / 84.007;
   const nCO2 = Math.min(nAcid, nBicarb);
-  // Lei dos Gases Ideais + Lei de Henry (CO2 dissolvido em água a 25°C, kH ~ 0.034 mol/(L*atm))
+  // Ideal gas law + Henry's law (CO2 dissolved in water at 25 °C, kH ~ 0.034 mol/(L·atm))
   const R = 0.082057, T = 298.15;
   const P_atm = (nCO2 + (1.0 * Vgas) / (R * T)) / (Vgas / (R * T) + 0.034 * Vliq);
   const psi = Math.min(250, Math.max(0, (P_atm - 1.0) * 14.696));
   return { psi, waterPct: (Vliq / Vtot) * 100, nCO2, Vliq };
 }
 
+/**
+ * Sets the vinegar volume and baking soda mass that give about 200 PSI in the bottle.
+ * Returns the new amounts.
+ */
 export function calculateIdealVinegarFor200PSI() {
   const pet = state.config.pet;
   const Vtot = pet.volumeL;
@@ -38,7 +41,5 @@ export function calculateIdealVinegarFor200PSI() {
   const chem = computeVinegarChemistry();
   pet.pressurePSI = Math.round(chem.psi);
   pet.waterPct = Math.round(chem.waterPct);
-
-  refreshAll();
-  showToast(`Ideal p/ 200 PSI: ${pet.vinegarML} mL vinagre (${acid}%) + ${pet.bakingSodaG} g bicarbonato.`);
+  return { vinegarML: pet.vinegarML, bakingSodaG: pet.bakingSodaG, acidity: acid };
 }

@@ -1,19 +1,21 @@
 /**
- * Aba Telemetria: cartões de resumo e gráficos interativos com marcadores de eventos.
+ * Telemetry tab: summary cards and interactive charts with flight event markers
+ * (ROD = rod exit, BO = burnout, APO = apogee, REC = recovery).
  */
 import { state } from '../core/state.js';
+import { t } from '../i18n/index.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
 
 export function renderTelemetryView() {
   if (!state.simData.length) runFlightSimulation();
   const cards = [
-    { label: 'Alcance Horiz.', val: `${state.simSummary.range.toFixed(1)} m`, color: 'text-purple-400' },
-    { label: 'Apogeu Máx.', val: `${state.simSummary.apogeeAlt.toFixed(1)} m`, color: 'text-sky-400' },
-    { label: 'Vel. Máxima', val: `${state.simSummary.maxVel.toFixed(1)} m/s`, sub: `Mach ${state.simSummary.maxMach.toFixed(2)}`, color: 'text-emerald-400' },
-    { label: 'Acel. Máxima', val: `${state.simSummary.maxAccG.toFixed(1)} G`, color: 'text-amber-400' },
-    { label: 'Saída Haste', val: `${state.simSummary.rodExitVel.toFixed(1)} m/s`, color: 'text-indigo-300' },
-    { label: 'Tempo Voo', val: `${state.simSummary.flightTime.toFixed(2)} s`, color: 'text-white' },
-    { label: 'Vel. Pouso', val: `${state.simSummary.landingVel.toFixed(1)} m/s`, color: 'text-rose-400' }
+    { label: t('tele.range'), val: `${state.simSummary.range.toFixed(1)} m`, color: 'text-purple-400' },
+    { label: t('tele.apogee'), val: `${state.simSummary.apogeeAlt.toFixed(1)} m`, color: 'text-sky-400' },
+    { label: t('tele.maxVel'), val: `${state.simSummary.maxVel.toFixed(1)} m/s`, sub: `Mach ${state.simSummary.maxMach.toFixed(2)}`, color: 'text-emerald-400' },
+    { label: t('tele.maxAcc'), val: `${state.simSummary.maxAccG.toFixed(1)} G`, color: 'text-amber-400' },
+    { label: t('tele.rodExit'), val: `${state.simSummary.rodExitVel.toFixed(1)} m/s`, color: 'text-indigo-300' },
+    { label: t('tele.flightTime'), val: `${state.simSummary.flightTime.toFixed(2)} s`, color: 'text-white' },
+    { label: t('tele.landingVel'), val: `${state.simSummary.landingVel.toFixed(1)} m/s`, color: 'text-rose-400' }
   ];
   document.getElementById('telemetry-cards').innerHTML = cards.map(c => `
         <div class="glass-panel rounded-xl p-3 flex flex-col justify-between">
@@ -56,7 +58,7 @@ function drawInteractiveChart(canvasId, hoverId, field, unit, color, maxTimeOver
       ctx.fillText(`${((maxT * i) / 5).toFixed(1)}s`, x - 12, h - 6);
     }
 
-    // Marcadores de Eventos OpenRocket (ROD, BO, APO, REC)
+    // OpenRocket-style event markers (ROD, BO, APO, REC)
     const evList = [
       ['ROD', state.simEvents.rodExit, '#38bdf8'],
       ['BO', state.simEvents.burnout, '#f97316'],
@@ -102,7 +104,7 @@ function drawInteractiveChart(canvasId, hoverId, field, unit, color, maxTimeOver
     const d = filtered[best];
     document.getElementById(hoverId).textContent = `t = ${d.t.toFixed(2)}s | ${d[field].toFixed(2)} ${unit}`;
   };
-  canvas.onmouseleave = () => { drawBase(-1); document.getElementById(hoverId).textContent = 'Passe o mouse no gráfico'; };
+  canvas.onmouseleave = () => { drawBase(-1); document.getElementById(hoverId).textContent = t('tele.hover'); };
 }
 
 function drawTrajectoryChart() {
@@ -155,9 +157,9 @@ function drawTrajectoryChart() {
     }
     draw(best);
     const d = state.simData[best];
-    document.getElementById('hover-traj').textContent = `Distância = ${Math.abs(d.x).toFixed(1)} m | Altitude = ${d.y.toFixed(1)} m`;
+    document.getElementById('hover-traj').textContent = t('tele.hoverTraj', { x: Math.abs(d.x).toFixed(1), y: d.y.toFixed(1) });
   };
-  canvas.onmouseleave = () => { draw(-1); document.getElementById('hover-traj').textContent = 'Passe o mouse no gráfico'; };
+  canvas.onmouseleave = () => { draw(-1); document.getElementById('hover-traj').textContent = t('tele.hover'); };
 }
 
 export function renderAllCharts() {

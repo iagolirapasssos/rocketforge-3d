@@ -1,7 +1,8 @@
 /**
- * Trajetória 3D e animação do voo (posição, chama, fumaça, paraquedas e câmeras).
+ * 3D trajectory and flight animation (position, flame, smoke, parachute and cameras).
  */
 import { state } from '../core/state.js';
+import { t } from '../i18n/index.js';
 import { SMOKE_COUNT, gfx } from './context.js';
 
 export function rebuildTrajectoryLine() {
@@ -21,15 +22,15 @@ export function rebuildTrajectoryLine() {
   gfx.simEnvGroup.add(gfx.trajectoryLine);
 }
 
-function getSampleAtTime(t) {
+function getSampleAtTime(time) {
   if (!state.simData.length) return null;
-  if (t <= state.simData[0].t) return state.simData[0];
-  if (t >= state.simData[state.simData.length - 1].t) return state.simData[state.simData.length - 1];
+  if (time <= state.simData[0].t) return state.simData[0];
+  if (time >= state.simData[state.simData.length - 1].t) return state.simData[state.simData.length - 1];
   let lo = 0, hi = state.simData.length - 1;
-  while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (state.simData[mid].t <= t) lo = mid; else hi = mid; }
-  const a = state.simData[lo], b = state.simData[hi], f = (t - a.t) / Math.max(1e-6, b.t - a.t);
+  while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (state.simData[mid].t <= time) lo = mid; else hi = mid; }
+  const a = state.simData[lo], b = state.simData[hi], f = (time - a.t) / Math.max(1e-6, b.t - a.t);
   return {
-    t, x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y),
+    t: time, x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y),
     speed: a.speed + f * (b.speed - a.speed), mach: a.mach + f * (b.mach - a.mach),
     accG: a.accG + f * (b.accG - a.accG), thrust: a.thrust + f * (b.thrust - a.thrust),
     theta: a.theta + f * (b.theta - a.theta), waterFrac: a.waterFrac + f * (b.waterFrac - a.waterFrac),
@@ -37,8 +38,8 @@ function getSampleAtTime(t) {
   };
 }
 
-export function updateSimVisuals(t) {
-  const s = getSampleAtTime(t);
+export function updateSimVisuals(time) {
+  const s = getSampleAtTime(time);
   if (!s) return;
   gfx.rocketGroup.position.set(s.x, s.y + 0.12, 0);
   gfx.rocketGroup.rotation.set(0, 0, -s.theta);
@@ -84,10 +85,10 @@ export function updateSimVisuals(t) {
   document.getElementById('sim-mach').textContent = `${s.mach.toFixed(2)} M`;
   document.getElementById('sim-acc').textContent = `${s.accG.toFixed(1)} G`;
   document.getElementById('sim-time').textContent = `${s.t.toFixed(2)} s`;
-  document.getElementById('sim-phase-badge').textContent = s.phase;
+  document.getElementById('sim-phase-badge').textContent = t(`phase.${s.phase}`);
 
   const maxT = state.simData[state.simData.length - 1].t || 1;
-  document.getElementById('sim-timeline').value = Math.round((t / maxT) * 1000);
-  document.getElementById('sim-scrub-cur').textContent = `${t.toFixed(1)}s`;
+  document.getElementById('sim-timeline').value = Math.round((time / maxT) * 1000);
+  document.getElementById('sim-scrub-cur').textContent = `${time.toFixed(1)}s`;
   document.getElementById('sim-scrub-max').textContent = `${maxT.toFixed(1)}s`;
 }

@@ -1,16 +1,33 @@
 /**
- * Editor de aletas livres (modal) com arrasto de vértices e arredondamento.
+ * Freeform fin editor (modal): drag vertices, add/remove points and round corners.
+ * It edits the selected fin set (or the first fin set of the rocket).
  */
 import { refreshAll } from '../app/controller.js';
+import { componentsOfType, findComponent } from '../core/components.js';
+import { pushHistory } from '../core/history.js';
 import { state } from '../core/state.js';
 import { FREEFORM_FIN_PRESETS } from '../data/presets.js';
+import { t } from '../i18n/index.js';
 import { showToast } from './modals.js';
+
+/** The fin set being edited: the selected one, else the first one. Forces freeform mode. */
+function editingFinSet() {
+  const sel = findComponent(state.config, state.selectedComp)?.comp;
+  const fin = sel?.type === 'finset' ? sel : componentsOfType(state.config, 'finset')[0];
+  if (!fin) return null;
+  if (fin.mode !== 'freeform' || !fin.points || fin.points.length < 3) {
+    fin.points = (fin.points && fin.points.length >= 3) ? fin.points : [[0, 0], [fin.sweep, fin.span], [fin.sweep + fin.tipChord, fin.span], [fin.rootChord, 0]];
+    fin.mode = 'freeform';
+  }
+  return fin;
+}
+const finPoints = () => editingFinSet()?.points || [];
 
 function getModalFinTransform() {
   const c = document.getElementById('modal-fin-canvas');
-  const scale = 22; // px por cm
+  const scale = 22; // px per cm
   const ox = 160;
-  const oy = c.height - 85; // margem inferior generosa p/ editar base y=0
+  const oy = c.height - 85; // generous bottom margin to edit the root (y = 0)
   return { c, scale, ox, oy };
 }
 
@@ -19,19 +36,19 @@ export function drawModalFinEditor() {
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#070b14'; ctx.fillRect(0, 0, c.width, c.height);
 
-  // Grade 1 cm
+  // 1 cm grid
   ctx.strokeStyle = 'rgba(56,189,248,0.10)'; ctx.lineWidth = 1;
   for (let x = ox % scale; x < c.width; x += scale) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, c.height); ctx.stroke(); }
   for (let y = oy % scale; y < c.height; y += scale) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(c.width, y); ctx.stroke(); }
 
-  // Linha da fuselagem (y = 0)
+  // Body line (y = 0)
   ctx.setLineDash([8, 5]); ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(c.width, oy); ctx.stroke();
   ctx.setLineDash([]);
   ctx.fillStyle = '#38bdf8'; ctx.font = '11px JetBrains Mono';
-  ctx.fillText('BASE DA FUSELAGEM (y = 0 cm) — Clique nos pontos verdes/brancos para mover', 18, oy + 24);
+  ctx.fillText(t('finEditor.rootLine'), 18, oy + 24);
 
-  const pts = state.config.fins.points;
+  const pts = finPoints();
   ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
   ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -53,9 +70,9 @@ export function drawModalFinEditor() {
   const info = document.getElementById('modal-fin-info');
   if (state.selectedFinPtIdx >= 0 && pts[state.selectedFinPtIdx]) {
     const p = pts[state.selectedFinPtIdx];
-    info.textContent = `Vértice #${state.selectedFinPtIdx + 1}: X = ${p[0].toFixed(1)} cm · Y = ${p[1].toFixed(1)} cm`;
+    info.textContent = t('finEditor.vertex', { n: state.selectedFinPtIdx + 1, x: p[0].toFixed(1), y: p[1].toFixed(1) });
   } else {
-    info.textContent = 'Clique em um vértice para selecionar ou arrastar';
+    info.textContent = t('finEditor.clickVertex');
   }
 }
 
@@ -71,13 +88,14 @@ export function initModalFinEditorEvents() {
   const onDown = (e) => {
     const { scale, ox, oy } = getModalFinTransform();
     const [mx, my] = getXY(e);
-    const pts = state.config.fins.points;
+    const pts = finPoints();
     let found = -1;
     pts.forEach((p, i) => {
       if (Math.hypot(mx - (ox + p[0] * scale), my - (oy - p[1] * scale)) < 14) found = i;
     });
     state.selectedFinPtIdx = found;
     dragging = found >= 0;
+    if (dragging) pushHistory();
     drawModalFinEditor();
   };
   const onMove = (e) => {
@@ -85,7 +103,7 @@ export function initModalFinEditorEvents() {
     e.preventDefault();
     const { scale, ox, oy } = getModalFinTransform();
     const [mx, my] = getXY(e);
-    const pts = state.config.fins.points;
+    const pts = finPoints();
     const xCm = Math.round(Math.max(-4, Math.min(24, (mx - ox) / scale)) * 10) / 10;
     const yCm = Math.round(Math.max(0, Math.min(14, (oy - my) / scale)) * 10) / 10;
     if (state.selectedFinPtIdx === 0 || state.selectedFinPtIdx === pts.length - 1) {
@@ -105,7 +123,8 @@ export function initModalFinEditorEvents() {
   c.addEventListener('touchend', onUp);
 
   document.getElementById('btn-modal-fin-add').addEventListener('click', () => {
-    const pts = state.config.fins.points;
+    pushHistory();
+    const pts = finPoints();
     const i = Math.max(0, Math.min(state.selectedFinPtIdx >= 0 ? state.selectedFinPtIdx : 1, pts.length - 2));
     pts.splice(i + 1, 0, [
       Math.round(((pts[i][0] + pts[i + 1][0]) / 2) * 10) / 10,
@@ -116,7 +135,8 @@ export function initModalFinEditorEvents() {
   });
 
   document.getElementById('btn-modal-fin-del').addEventListener('click', () => {
-    const pts = state.config.fins.points;
+    pushHistory();
+    const pts = finPoints();
     if (state.selectedFinPtIdx > 0 && state.selectedFinPtIdx < pts.length - 1 && pts.length > 3) {
       pts.splice(state.selectedFinPtIdx, 1);
       state.selectedFinPtIdx = Math.max(0, state.selectedFinPtIdx - 1);
@@ -125,9 +145,10 @@ export function initModalFinEditorEvents() {
   });
 
   document.getElementById('btn-modal-fin-round').addEventListener('click', () => {
-    const pts = state.config.fins.points;
+    pushHistory();
+    const pts = finPoints();
     const i = state.selectedFinPtIdx;
-    if (i <= 0 || i >= pts.length - 1) return showToast('Selecione um vértice interno (fora da base y=0) para arredondar.');
+    if (i <= 0 || i >= pts.length - 1) return showToast(t('toast.selectInnerVertex'));
     const radCm = Math.max(0.2, parseFloat(document.getElementById('fin-round-radius').value) || 1.5);
     const angDeg = Math.max(20, parseFloat(document.getElementById('fin-round-angle').value) || 90);
     const segs = Math.max(3, Math.round(angDeg / 15));
@@ -149,14 +170,17 @@ export function initModalFinEditorEvents() {
     pts.splice(i, 1, ...arc);
     state.selectedFinPtIdx = i + Math.floor(segs / 2);
     drawModalFinEditor(); refreshAll(false);
-    showToast(`Vértice arredondado (R=${radCm} cm, ${angDeg}°).`);
+    showToast(t('toast.vertexRounded', { r: radCm, a: angDeg }));
   });
 
   document.querySelectorAll('.fin-modal-preset').forEach(btn => {
     btn.addEventListener('click', () => {
       const p = FREEFORM_FIN_PRESETS[btn.dataset.finpreset];
       if (p) {
-        state.config.fins.points = p.pts.map(pt => [...pt]);
+        const fin = editingFinSet();
+        if (!fin) return;
+        pushHistory();
+        fin.points = p.pts.map(pt => [...pt]);
         state.selectedFinPtIdx = 1;
         drawModalFinEditor(); refreshAll(false);
       }

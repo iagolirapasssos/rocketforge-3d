@@ -1,8 +1,10 @@
 /**
- * Orquestra a aplicação: recálculo geral, troca de abas (Editor, Simulação, Telemetria) e lançamento.
+ * Application controller: global refresh, tab switching (Editor, Simulation, Telemetry) and launch.
  */
 import { onWindowResize } from './loop.js';
+import { getRecovery } from '../core/components.js';
 import { state } from '../core/state.js';
+import { t } from '../i18n/index.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
 import { draw2DView } from '../render/blueprint-2d.js';
 import { setEditorCamera, setEditorView } from '../render/camera.js';
@@ -21,10 +23,15 @@ export function syncSimControls() {
   document.getElementById('sim-ctl-rod-val').textContent = `${state.config.env.rodLength.toFixed(1)} m`;
   document.getElementById('sim-ctl-wind').value = state.config.env.windSpeed;
   document.getElementById('sim-ctl-wind-val').textContent = `${state.config.env.windSpeed.toFixed(1)} m/s`;
-  document.getElementById('sim-ctl-chute').checked = state.config.chute.enabled;
+  const chute = getRecovery(state.config) || null;
+  const anyChute = state.config.components.some(c => (c.children || []).some(ch => ch.type === 'parachute'));
+  const chuteBox = document.getElementById('sim-ctl-chute');
+  chuteBox.checked = !!chute;
+  chuteBox.disabled = !anyChute;
   document.getElementById('sim-ctl-vacuum').checked = state.config.env.vacuum;
 }
 
+/** Recomputes physics and redraws every view. Pass false to keep the inspector DOM (while dragging a slider). */
 export function refreshAll(rerenderInsp = true) {
   updateTopHUD();
   renderComponentTree();
@@ -85,7 +92,9 @@ export function switchMode(mode) {
 
 export function setPlayBtnUI(playing) {
   document.getElementById('playpause-icon').textContent = playing ? 'pause' : 'play_arrow';
-  document.getElementById('playpause-txt').textContent = playing ? 'Pausar' : 'Reproduzir';
+  const txt = document.getElementById('playpause-txt');
+  txt.dataset.i18n = playing ? 'sim.pause' : 'sim.play';
+  txt.textContent = t(txt.dataset.i18n);
 }
 
 export function launchRocketNow() {

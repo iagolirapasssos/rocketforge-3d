@@ -1,5 +1,5 @@
 /**
- * Laço de animação e redimensionamento da janela.
+ * Animation loop and window resize handling.
  */
 import { setPlayBtnUI } from './controller.js';
 import { state } from '../core/state.js';
@@ -24,15 +24,17 @@ export function animate() {
     updateSimVisuals(state.simTime);
   }
   gfx.controls.update();
-  gfx.renderer.render(gfx.scene, gfx.camera);
+  if (gfx.renderer) gfx.renderer.render(gfx.scene, gfx.camera);
 }
 
 export function onWindowResize() {
   const c = document.getElementById('viewport-container');
-  if (!c || !gfx.renderer) return;
-  gfx.camera.aspect = c.clientWidth / c.clientHeight;
-  gfx.camera.updateProjectionMatrix();
-  gfx.renderer.setSize(c.clientWidth, c.clientHeight);
+  if (!c) return;
+  if (gfx.renderer && c.clientWidth > 0 && c.clientHeight > 0) {
+    gfx.camera.aspect = c.clientWidth / c.clientHeight;
+    gfx.camera.updateProjectionMatrix();
+    gfx.renderer.setSize(c.clientWidth, c.clientHeight);
+  }
   if (state.currentMode === 'editor' && state.editorView !== '3d') draw2DView();
   if (state.currentMode === 'telemetry') renderAllCharts();
 }

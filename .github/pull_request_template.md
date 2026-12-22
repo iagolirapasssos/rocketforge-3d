@@ -1,9 +1,9 @@
-**O que muda**
+**What changes**
 
-**Como testei**
+**How I tested**
 - [ ] `npm test`
 - [ ] `npm run check`
 - [ ] `npm run lint`
-- [ ] Abri no navegador e usei a parte alterada
+- [ ] Opened the app in a browser and used the part I changed
 
-**Prints** (se mudar a interface)
+**Screenshots** (if the interface changes)

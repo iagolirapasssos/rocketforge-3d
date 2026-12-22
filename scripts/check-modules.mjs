@@ -1,6 +1,6 @@
-// Verifica se todos os módulos de src/ carregam e se cada import aponta para um export que existe.
-// (O Node acusa SyntaxError quando um import nomeado não existe no arquivo de origem.)
-// Rode com: npm run check
+// Checks that every module in src/ loads and that every import points to an export that exists.
+// (Node throws a SyntaxError when a named import does not exist in the source file.)
+// Run with: npm run check
 import { readdirSync, statSync } from 'node:fs';
 import { join, resolve, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,13 +15,13 @@ const files = [];
   }
 })(root);
 
-// main.js e tailwind.config.js só rodam no navegador.
+// main.js and tailwind.config.js only run in the browser.
 const skip = ['main.js', 'tailwind.config.js'];
 let failed = 0;
 for (const f of files) {
   if (skip.includes(relative(root, f))) continue;
   try { await import(pathToFileURL(f).href); }
-  catch (e) { failed++; console.error(`ERRO ${relative(root, f)}: ${e.message}`); }
+  catch (e) { failed++; console.error(`ERROR ${relative(root, f)}: ${e.message}`); }
 }
-console.log(`${files.length - skip.length} módulos verificados, ${failed} com erro.`);
+console.log(`${files.length - skip.length} modules checked, ${failed} with errors.`);
 process.exit(failed ? 1 : 0);

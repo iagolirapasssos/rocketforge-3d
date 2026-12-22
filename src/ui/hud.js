@@ -1,7 +1,10 @@
 /**
- * HUD superior (massa, CG, CP, estabilidade) e prévia de voo.
+ * Top HUD (mass, CG, CP, stability), component analysis table and flight preview.
  */
+import { findComponent } from '../core/components.js';
 import { state } from '../core/state.js';
+import { t } from '../i18n/index.js';
+import { componentLabel, escapeHtml } from './component-tree.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 
@@ -23,13 +26,13 @@ export function updateTopHUD() {
     stabBox.className = 'bg-rose-950/80 border border-rose-500/70 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';
     stabEl.className = 'font-bold text-rose-400 leading-none';
     alertBox.className = 'mx-2 mb-2 p-2.5 rounded-lg border text-[11px] bg-rose-950/70 border-rose-500/50 text-rose-200 flex items-start gap-2';
-    alertBox.innerHTML = '<span class="ms ms-sm text-rose-400 shrink-0">warning</span><span><b>Instável (&lt;1.0 cal):</b> Clique em <b>1.5</b> acima para auto-estabilizar com lastro no nariz.</span>';
+    alertBox.innerHTML = `<span class="ms ms-sm text-rose-400 shrink-0">warning</span><span>${t('hud.unstable')}</span>`;
     alertBox.classList.remove('hidden');
   } else if (stab > 2.8) {
     stabBox.className = 'bg-amber-950/70 border border-amber-500/60 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';
     stabEl.className = 'font-bold text-amber-400 leading-none';
     alertBox.className = 'mx-2 mb-2 p-2.5 rounded-lg border text-[11px] bg-amber-950/60 border-amber-500/40 text-amber-200 flex items-start gap-2';
-    alertBox.innerHTML = '<span class="ms ms-sm text-amber-400 shrink-0">info</span><span><b>Superestável (&gt;2.8 cal):</b> Mais sensível a vento lateral.</span>';
+    alertBox.innerHTML = `<span class="ms ms-sm text-amber-400 shrink-0">info</span><span>${t('hud.overstable')}</span>`;
     alertBox.classList.remove('hidden');
   } else {
     stabBox.className = 'bg-emerald-950/70 border border-emerald-500/50 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';
@@ -37,13 +40,21 @@ export function updateTopHUD() {
     alertBox.classList.add('hidden');
   }
 
-  // Tabela de análise Barrowman
+  // Barrowman analysis table
   const tbody = document.getElementById('analysis-table-body');
   if (tbody) {
     tbody.innerHTML = a.parts.map(p =>
-      `<tr><td class="py-1.5 text-slate-200">${p.name}</td><td>${p.mass.toFixed(1)}</td><td>${p.cg.toFixed(1)}</td><td>${p.cn.toFixed(2)}</td><td>${p.cp ? p.cp.toFixed(1) : '-'}</td></tr>`
+      `<tr><td class="py-1.5 text-slate-200">${escapeHtml(partName(p))}</td><td>${p.mass.toFixed(1)}</td><td>${p.cg.toFixed(1)}</td><td>${p.cn.toFixed(2)}</td><td>${p.cp ? p.cp.toFixed(1) : '-'}</td></tr>`
     ).join('');
   }
+}
+
+/** Name shown in the analysis table for a mass/CP contribution. */
+function partName(p) {
+  if (p.type === 'motor') return t('hud.motorCase', { name: p.name });
+  const f = findComponent(state.config, p.id);
+  const base = f ? componentLabel(f.comp) : p.name;
+  return p.kind === 'ballast' ? `${base} · ${t('hud.ballast')}` : base;
 }
 
 export function updateFlightPreview() {

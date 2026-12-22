@@ -1,5 +1,5 @@
 /**
- * Termodinâmica de foguetes PET (água/ar comprimido ou CO2).
+ * Thermodynamics of PET bottle rockets (water + compressed air, or CO2 from vinegar).
  */
 import { state } from '../core/state.js';
 
@@ -20,7 +20,7 @@ export function computePETThermodynamics() {
   let t = 0, V_w = V_water0;
   const table = [];
 
-  // Fase 1: Jato de líquido (Expansão adiabática + Bernoulli)
+  // Phase 1: liquid jet (adiabatic expansion + Bernoulli)
   while (V_w > 1e-7 && t < 3.0) {
     const V_air = V_total - V_w;
     const P = P0 * Math.pow(V_air0 / V_air, gamma);
@@ -35,7 +35,7 @@ export function computePETThermodynamics() {
     t += dt;
   }
 
-  // Fase 2: Pulso sônico de gás comprimido remanescente
+  // Phase 2: sonic pulse of the remaining compressed gas
   const P_rem = Math.max(P_atm, P0 * Math.pow(V_air0 / V_total, gamma));
   const dP_air0 = P_rem - P_atm;
   const pulseDur = dP_air0 > 5000 ? 0.065 : 0;

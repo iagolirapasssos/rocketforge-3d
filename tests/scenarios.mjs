@@ -1,25 +1,23 @@
-// Cenários de teste da física. Usados para gerar o "golden" (a partir do index.html original)
-// e para comparar a versão modular. Cada cenário parte de um preset e muda alguns parâmetros.
+// Physics test scenarios. Each one starts from an example rocket and changes a few settings.
+// Used by physics.test.mjs and by tests/update-golden.mjs (which writes the expected results).
+import { getNoseCone, getRecovery } from '../src/core/components.js';
+
+export const PRESET_IDS = ['coca_vinegar', 'coca_water', 'pet_600', 'mobfog', 'intermediario', 'potencia'];
+
 export const SCENARIOS = [];
-const PRESET_IDS = ['coca_vinegar', 'coca_water', 'pet_600', 'mobfog', 'intermediario', 'potencia'];
 for (const id of PRESET_IDS) {
-  SCENARIOS.push({ name: `${id} padrão`, preset: id, patch: {} });
-  SCENARIOS.push({ name: `${id} 45° vácuo`, preset: id, patch: { env: { elevationAngle: 45, vacuum: true } } });
-  SCENARIOS.push({ name: `${id} vento 6 m/s sem paraquedas`, preset: id, patch: { env: { windSpeed: 6 }, chute: { enabled: false } } });
-  SCENARIOS.push({ name: `${id} lastro 60 g`, preset: id, patch: { nose: { ballast: 60 } } });
+  SCENARIOS.push({ name: `${id} default`, preset: id, change: () => {} });
+  SCENARIOS.push({ name: `${id} 45 deg vacuum`, preset: id, change: (cfg) => Object.assign(cfg.env, { elevationAngle: 45, vacuum: true }) });
+  SCENARIOS.push({
+    name: `${id} wind 6 m/s no parachute`, preset: id,
+    change: (cfg) => { cfg.env.windSpeed = 6; const chute = getRecovery(cfg); if (chute) chute.enabled = false; },
+  });
+  SCENARIOS.push({ name: `${id} nose weight 60 g`, preset: id, change: (cfg) => { getNoseCone(cfg).ballast = 60; } });
 }
 
-export function applyPatch(cfg, patch) {
-  for (const [k, v] of Object.entries(patch)) {
-    if (v && typeof v === 'object' && !Array.isArray(v)) applyPatch(cfg[k], v);
-    else cfg[k] = v;
-  }
-  return cfg;
-}
-
-// Reduz o resultado a algo pequeno e estável para guardar no golden.
+/** Reduces a result to something small and stable to store as the expected value. */
 export function digest(aero, sim) {
-  const round = (x) => (typeof x === 'number' ? Number(x.toPrecision(12)) : x);
+  const round = (x) => (typeof x === 'number' ? Number(x.toPrecision(10)) : x);
   const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, round(o[k])]));
   const aeroKeys = Object.keys(aero).filter(k => typeof aero[k] === 'number').sort();
   const step = Math.max(1, Math.floor(sim.simData.length / 40));

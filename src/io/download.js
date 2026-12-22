@@ -1,8 +1,10 @@
 /**
- * Utilitário para baixar arquivos gerados no navegador.
+ * Downloads a Blob generated in the browser as a file.
  */
-// Exportações 1:1
 export function downloadBlob(blob, filename) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }

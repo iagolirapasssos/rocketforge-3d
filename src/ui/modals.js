@@ -1,5 +1,5 @@
 /**
- * Modais e notificações (toast).
+ * Modal dialogs and toast notifications.
  */
 export function openModal(id) { document.getElementById(id).classList.replace('hidden', 'flex'); }
 
@@ -14,8 +14,8 @@ export function showToast(msg) {
 }
 
 /**
- * Botões de fechar com o atributo data-close-modal="id-do-modal".
- * (Substitui os antigos onclick="closeModal('...')" do HTML, pois módulos ES não criam funções globais.)
+ * Close buttons marked with data-close-modal="modal-id"
+ * (ES modules do not create global functions, so inline onclick handlers are not used).
  */
 export function bindModalCloseButtons() {
   document.querySelectorAll('[data-close-modal]').forEach(btn => {

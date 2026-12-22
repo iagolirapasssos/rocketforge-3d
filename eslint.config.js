@@ -1,4 +1,4 @@
-// Configuração do ESLint (flat config). Rode com: npm run lint
+// ESLint flat config. Run with: npm run lint
 export default [
   {
     files: ['src/**/*.js'],
@@ -7,10 +7,13 @@ export default [
       ecmaVersion: 2022,
       sourceType: 'module',
       globals: {
-        // Navegador
+        // Browser
         window: 'readonly', document: 'readonly', performance: 'readonly', requestAnimationFrame: 'readonly',
         setTimeout: 'readonly', clearTimeout: 'readonly', Blob: 'readonly', URL: 'readonly', DOMParser: 'readonly',
-        // Bibliotecas carregadas por CDN no index.html
+        console: 'readonly', CustomEvent: 'readonly', btoa: 'readonly', atob: 'readonly', TextDecoder: 'readonly',
+        DecompressionStream: 'readonly', Response: 'readonly', fetch: 'readonly', globalThis: 'readonly',
+        navigator: 'readonly', location: 'readonly', matchMedia: 'readonly', localStorage: 'readonly',
+        // Libraries loaded from CDNs in index.html
         THREE: 'readonly', JSZip: 'readonly',
       },
     },
@@ -26,6 +29,14 @@ export default [
   {
     files: ['src/tailwind.config.js'],
     languageOptions: { sourceType: 'script', globals: { tailwind: 'writable' } },
+  },
+  {
+    files: ['sw.js'],
+    languageOptions: {
+      ecmaVersion: 2022, sourceType: 'script',
+      globals: { self: 'readonly', caches: 'readonly', fetch: 'readonly', Request: 'readonly', URL: 'readonly' },
+    },
+    rules: { 'no-undef': 'error', 'no-unused-vars': 'warn' },
   },
   {
     files: ['tests/**/*.mjs', 'scripts/**/*.mjs'],

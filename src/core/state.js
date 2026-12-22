@@ -1,27 +1,38 @@
+/**
+ * Global mutable application state.
+ * Every module reads and writes here (e.g. state.config, state.simTime).
+ */
 import { PRESETS } from '../data/presets.js';
 
-/**
- * Estado global mutável da aplicação.
- * Todos os módulos leem e escrevem aqui (ex.: state.config, state.simTime).
- */
 export const state = {
-  // Projeto e editor
+  // Rocket design and editor
   config: JSON.parse(JSON.stringify(PRESETS.coca_vinegar)),
-  selectedComp: 'nose',
+  selectedComp: 'nosecone-4',   // component id, or 'motor' | 'env' | 'rocket'
   selectedFinPtIdx: 1,
-  currentMode: 'editor',  // 'editor' | 'sim' | 'telemetry'
-  editorView: '3d',  // '3d' | '2d-side' | '2d-rear'
+  currentMode: 'editor',        // 'editor' | 'sim' | 'telemetry'
+  editorView: '3d',             // '3d' | '2d-side' | '2d-rear'
   xrayMode: false,
+  photoMode: false,             // realistic render mode
   showCGCP: true,
   aeroMetrics: {},
   customTextures: {},
+  /** Imported 3D meshes: assetId -> { name, format, geometry (THREE.BufferGeometry), size: [x, y, z] cm, volume cm3, data (base64) } */
+  assets: {},
+  webglAvailable: true,
 
-  // Simulação
+  // Simulation
   simData: [],
   simSummary: {},
   simEvents: {},
   simPlaying: false,
   simTime: 0,
   simSpeed: 1.0,
-  simCamMode: 'follow',  // 'follow' | 'side' | 'tower' | 'onboard'
+  simCamMode: 'follow',         // 'follow' | 'side' | 'tower' | 'onboard'
 };
+
+/** Replaces the current rocket design (deep copy) and selects its nose cone. */
+export function loadConfig(cfg) {
+  state.config = JSON.parse(JSON.stringify(cfg));
+  state.selectedComp = state.config.components[0]?.id || 'motor';
+  state.selectedFinPtIdx = 1;
+}
