@@ -1,0 +1,21 @@
+{
+  "name": "rocketforge-3d",
+  "version": "1.0.0",
+  "description": "Criador de foguetes 3D e simulador de física no navegador, inspirado no OpenRocket.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "npx --yes http-server -c-1 -p 8080 .",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node scripts/check-modules.mjs",
+    "lint": "eslint src tests scripts",
+    "build:single": "node scripts/build-single.mjs"
+  },
+  "engines": {
+    "node": ">=20.11"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "eslint": "^9.0.0"
+  }
+}

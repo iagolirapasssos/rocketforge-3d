@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RocketForge 3D — Criador de Foguetes & Simulador de Física (OpenRocket)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,300..600,0..1,-50..200&display=swap" rel="stylesheet">
+  <script src="src/tailwind.config.js"></script>
+  <link rel="stylesheet" href="styles/main.css" />
+</head>
+<body class="h-screen w-screen flex flex-col overflow-hidden bg-space-950 text-slate-200">
+
+  <!-- BARRA SUPERIOR PADRONIZADA -->
+  <header class="h-14 shrink-0 bg-space-900/95 border-b border-slate-800/90 px-3 flex items-center justify-between gap-2 z-30 overflow-x-auto">
+    <!-- Logo + Preset -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+          <span class="ms ms-lg text-white">rocket_launch</span>
+        </div>
+        <div class="leading-tight hidden sm:block">
+          <div class="font-bold text-sm tracking-wide text-white">RocketForge <span class="text-sky-400">3D</span></div>
+          <div class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">OpenRocket CAD · RK4</div>
+        </div>
+      </div>
+
+      <select id="preset-select" class="h-8 bg-space-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 focus:outline-none focus:border-sky-500 cursor-pointer max-w-[240px]">
+        <option value="coca_vinegar" selected>Coca-Cola 2L RefPET (Vinagre + Bicarb · 200 PSI)</option>
+        <option value="coca_water">Coca-Cola 2L RefPET (Água + Ar · 200 PSI)</option>
+        <option value="pet_600">Recorde PET 600m (Spliced 8L · 200 PSI)</option>
+        <option value="mobfog">Foguete PET Escolar (MOBFOG 45° · 80 PSI)</option>
+        <option value="intermediario">Sólido Intermediário C6-5 (90°)</option>
+        <option value="potencia">Sólido Alta Potência F42-8 (90°)</option>
+      </select>
+    </div>
+
+    <!-- Abas de Modo -->
+    <nav class="flex items-center gap-1 bg-space-950/80 p-1 rounded-xl border border-slate-800 shrink-0">
+      <button id="tab-editor" class="tab-btn tab-active">
+        <span class="ms ms-sm">architecture</span><span>Editor</span>
+      </button>
+      <button id="tab-sim" class="tab-btn">
+        <span class="ms ms-sm">flight_takeoff</span><span>Simulação 3D</span>
+      </button>
+      <button id="tab-telemetry" class="tab-btn">
+        <span class="ms ms-sm">monitoring</span><span>Telemetria</span>
+      </button>
+    </nav>
+
+    <!-- Indicadores de Engenharia + Ferramentas -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="hidden xl:flex items-center gap-2 font-mono text-xs">
+        <div class="bg-space-800/90 border border-slate-700/80 rounded-lg px-2 py-1 flex flex-col items-end">
+          <span class="text-[9px] text-slate-400 uppercase">Massa</span>
+          <span id="hud-mass" class="font-bold text-slate-100 leading-none">0 g</span>
+        </div>
+        <div class="bg-space-800/90 border border-slate-700/80 rounded-lg px-2 py-1 flex flex-col items-end">
+          <span class="text-[9px] text-sky-400 uppercase">CG</span>
+          <span id="hud-cg" class="font-bold text-sky-300 leading-none">0.0 cm</span>
+        </div>
+        <div class="bg-space-800/90 border border-slate-700/80 rounded-lg px-2 py-1 flex flex-col items-end">
+          <span class="text-[9px] text-rose-400 uppercase">CP</span>
+          <span id="hud-cp" class="font-bold text-rose-300 leading-none">0.0 cm</span>
+        </div>
+        <div id="hud-stab-box" class="bg-emerald-950/70 border border-emerald-500/50 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]">
+          <span class="text-[9px] text-slate-300 uppercase">Estab.</span>
+          <span id="hud-stab" class="font-bold text-emerald-400 leading-none">1.50 cal</span>
+        </div>
+      </div>
+
+      <button id="btn-open-analysis" class="btn-ui" title="Análise Barrowman e Otimizador RK4">
+        <span class="ms ms-sm text-sky-400">science</span><span class="hidden md:inline">Análise</span>
+      </button>
+      <button id="btn-open-export" class="btn-ui" title="OpenRocket (.ork), Impressão 3D (.stl) e Corte a Laser (.svg)">
+        <span class="ms ms-sm text-amber-400">inventory_2</span><span class="hidden md:inline">ORK / STL / SVG</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ÁREA PRINCIPAL -->
+  <main class="flex-1 relative flex overflow-hidden">
+
+    <!-- PAINEL ESQUERDO: ÁRVORE DE PEÇAS (EDITOR) -->
+    <aside id="left-panel" class="w-64 shrink-0 bg-space-900/95 border-r border-slate-800 flex flex-col z-20 hidden md:flex">
+      <div class="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Árvore de Peças</span>
+        <div class="flex items-center gap-1.5">
+          <span id="rocket-len-badge" class="text-[10px] font-mono bg-space-800 text-sky-400 px-2 py-0.5 rounded border border-slate-700">0 cm</span>
+          <button id="btn-autostab" class="btn-ui h-6 px-1.5 text-[10px]" title="Auto-estabilizar com lastro no nariz (1.5 cal)">
+            <span class="ms ms-sm text-amber-400">auto_fix_high</span>1.5
+          </button>
+        </div>
+      </div>
+
+      <div id="component-tree" class="flex-1 overflow-y-auto p-2 space-y-1"></div>
+
+      <!-- Aviso de Estabilidade -->
+      <div id="stability-alert" class="mx-2 mb-2 p-2.5 rounded-lg border text-[11px] hidden"></div>
+
+      <!-- Prévia de Voo em Tempo Real (Estilo OpenRocket) -->
+      <div class="mx-2 mb-2 bg-space-950/90 border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+        <div class="flex items-center justify-between text-[10px] font-bold uppercase text-sky-400">
+          <span class="flex items-center gap-1"><span class="ms ms-sm">speed</span>Prévia de Voo (RK4)</span>
+          <span id="preview-angle" class="font-mono text-slate-400">42°</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-[11px] font-mono">
+          <div><span class="text-slate-500 text-[9px] block">ALCANCE</span><span id="preview-range" class="font-bold text-emerald-400">0.0 m</span></div>
+          <div><span class="text-slate-500 text-[9px] block">APOGEU</span><span id="preview-apogee" class="font-bold text-white">0.0 m</span></div>
+          <div><span class="text-slate-500 text-[9px] block">VEL. MÁX</span><span id="preview-vmax" class="font-semibold text-amber-300">0.0 m/s</span></div>
+          <div><span class="text-slate-500 text-[9px] block">SAÍDA HASTE</span><span id="preview-vrod" class="font-semibold text-sky-300">0.0 m/s</span></div>
+        </div>
+      </div>
+
+      <div class="p-2.5 border-t border-slate-800">
+        <button id="btn-quick-launch" class="btn-ui btn-emerald w-full h-9 text-xs font-bold tracking-wide shadow-lg shadow-emerald-500/20">
+          <span class="ms">rocket_launch</span><span>SIMULAR LANÇAMENTO</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- PAINEL ESQUERDO: CONTROLE DE VOO (ABA SIMULAÇÃO) -->
+    <aside id="sim-left-panel" class="w-72 shrink-0 bg-space-900/95 border-r border-slate-800 flex-col z-20 hidden overflow-y-auto p-3 space-y-3.5">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+          <span class="ms ms-sm">tune</span>Controle de Voo
+        </span>
+        <span id="sim-mode-tag" class="text-[10px] font-mono text-slate-400">RK4</span>
+      </div>
+
+      <!-- Ângulo de Lançamento -->
+      <div class="space-y-1.5">
+        <div class="flex justify-between text-xs">
+          <span class="text-slate-300 font-medium">Ângulo de Elevação</span>
+          <span id="sim-ctl-elev-val" class="font-mono font-bold text-sky-400">42°</span>
+        </div>
+        <input id="sim-ctl-elev" type="range" min="15" max="90" step="1" value="42" />
+        <div class="grid grid-cols-5 gap-1">
+          <button data-setang="30" class="sim-ang-btn btn-ui h-7 px-0 text-[11px]">30°</button>
+          <button data-setang="42" class="sim-ang-btn btn-ui h-7 px-0 text-[11px]">42°</button>
+          <button data-setang="45" class="sim-ang-btn btn-ui h-7 px-0 text-[11px]">45°</button>
+          <button data-setang="60" class="sim-ang-btn btn-ui h-7 px-0 text-[11px]">60°</button>
+          <button data-setang="90" class="sim-ang-btn btn-ui h-7 px-0 text-[11px]">90°</button>
+        </div>
+      </div>
+
+      <!-- Haste -->
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs">
+          <span class="text-slate-300 font-medium">Comprimento da Haste</span>
+          <span id="sim-ctl-rod-val" class="font-mono text-sky-400">1.2 m</span>
+        </div>
+        <input id="sim-ctl-rod" type="range" min="0.5" max="3.0" step="0.1" value="1.2" />
+      </div>
+
+      <!-- Vento -->
+      <div class="space-y-1">
+        <div class="flex justify-between text-xs">
+          <span class="text-slate-300 font-medium">Vento Horizontal</span>
+          <span id="sim-ctl-wind-val" class="font-mono text-sky-400">0.0 m/s</span>
+        </div>
+        <input id="sim-ctl-wind" type="range" min="-15" max="15" step="0.5" value="0" />
+      </div>
+
+      <!-- Toggles Paraquedas e Vácuo -->
+      <div class="space-y-2">
+        <label class="flex items-center justify-between text-xs bg-space-950/90 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer">
+          <span class="flex items-center gap-2"><span class="ms ms-sm text-pink-400">paragliding</span>Usar Paraquedas</span>
+          <input id="sim-ctl-chute" type="checkbox" class="w-4 h-4 accent-sky-500 cursor-pointer" />
+        </label>
+        <label class="flex items-center justify-between text-xs bg-space-950/90 px-3 py-2 rounded-lg border border-slate-800 cursor-pointer" title="Desliga resistência do ar para demonstrar alcance máximo exatamente a 45°">
+          <span class="flex items-center gap-2"><span class="ms ms-sm text-indigo-400">public_off</span>Modo Vácuo (Sem Ar)</span>
+          <input id="sim-ctl-vacuum" type="checkbox" class="w-4 h-4 accent-indigo-500 cursor-pointer" />
+        </label>
+      </div>
+
+      <!-- Câmeras -->
+      <div class="space-y-1.5 pt-2 border-t border-slate-800">
+        <span class="text-[11px] font-bold uppercase text-slate-400">Câmera da Simulação</span>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button data-simcam="follow" class="sim-cam-btn btn-ui active text-[11px]"><span class="ms ms-sm">videocam</span>Seguir</button>
+          <button data-simcam="side" class="sim-cam-btn btn-ui text-[11px]"><span class="ms ms-sm">straighten</span>Balística</button>
+          <button data-simcam="tower" class="sim-cam-btn btn-ui text-[11px]"><span class="ms ms-sm">cell_tower</span>Torre</button>
+          <button data-simcam="onboard" class="sim-cam-btn btn-ui text-[11px]"><span class="ms ms-sm">photo_camera</span>On-Board</button>
+        </div>
+      </div>
+
+      <!-- Resumo da Missão -->
+      <div class="bg-space-950/90 border border-slate-800 rounded-xl p-3 space-y-1.5 font-mono text-xs">
+        <div class="text-[10px] font-bold text-slate-400 uppercase">Resumo Calculado</div>
+        <div class="flex justify-between"><span class="text-slate-400">Alcance:</span><span id="sim-sum-range" class="font-bold text-emerald-400">0.0 m</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Apogeu:</span><span id="sim-sum-apogee" class="font-bold text-sky-400">0.0 m</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Vel. Máx:</span><span id="sim-sum-vmax" class="font-bold text-amber-300">0.0 m/s</span></div>
+        <div class="flex justify-between"><span class="text-slate-400">Tempo Voo:</span><span id="sim-sum-time" class="font-bold text-white">0.0 s</span></div>
+      </div>
+    </aside>
+
+    <!-- VIEWPORT CENTRAL (3D + VISTAS 2D OPENROCKET) -->
+    <section id="viewport-section" class="flex-1 relative bg-space-950 overflow-hidden">
+      <div id="viewport-container" class="w-full h-full"></div>
+      <canvas id="canvas-2d" class="w-full h-full hidden bg-space-950"></canvas>
+
+      <!-- Barra Flutuante do Editor -->
+      <div id="editor-toolbar" class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
+        <div class="flex items-center gap-1.5 pointer-events-auto">
+          <button id="btn-mobile-tree" class="md:hidden btn-ui"><span class="ms ms-sm">account_tree</span>Peças</button>
+          <div class="glass-panel p-1 rounded-xl flex items-center gap-1">
+            <button data-eview="3d" class="eview-btn btn-ui active h-7 px-2.5 text-[11px]"><span class="ms ms-sm">view_in_ar</span>3D</button>
+            <button data-eview="2d-side" class="eview-btn btn-ui h-7 px-2.5 text-[11px]"><span class="ms ms-sm">straighten</span>2D Planta</button>
+            <button data-eview="2d-rear" class="eview-btn btn-ui h-7 px-2.5 text-[11px]"><span class="ms ms-sm">adjust</span>2D Traseira</button>
+          </div>
+          <button id="btn-xray" class="btn-ui h-9 glass-panel">
+            <span class="ms ms-sm">visibility</span><span class="hidden sm:inline">Raio-X</span>
+          </button>
+          <button id="btn-cgcp" class="btn-ui h-9 glass-panel border-sky-500/50 text-sky-300">
+            <span class="ms ms-sm">my_location</span><span class="hidden sm:inline">CG / CP</span>
+          </button>
+        </div>
+
+        <div id="cam-3d-group" class="flex items-center gap-1 pointer-events-auto glass-panel p-1 rounded-xl">
+          <button data-cam="iso" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent">Isométrica</button>
+          <button data-cam="side" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent">Lateral</button>
+          <button data-cam="rear" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent">Traseira</button>
+        </div>
+        <button id="btn-mobile-inspector" class="lg:hidden pointer-events-auto btn-ui"><span class="ms ms-sm">tune</span>Editar</button>
+      </div>
+
+      <!-- Legenda CG/CP -->
+      <div id="editor-legend" class="absolute bottom-3 left-3 glass-panel px-3 py-1.5 rounded-xl text-[11px] font-mono flex items-center gap-4 pointer-events-none z-10">
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-sky-400 border-2 border-white inline-block"></span>
+          <span class="text-slate-300">CG (Centro de Gravidade)</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="w-3 h-3 rounded-full bg-rose-500 border-2 border-white inline-block"></span>
+          <span class="text-slate-300">CP (Centro de Pressão)</span>
+        </div>
+      </div>
+
+      <!-- HUD DE VOO AO VIVO (SIMULAÇÃO) -->
+      <div id="sim-hud" class="hidden absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+        <div class="glass-panel rounded-xl p-2.5 grid grid-cols-3 sm:grid-cols-6 gap-3 font-mono pointer-events-auto">
+          <div><div class="text-[9px] text-slate-400 uppercase">Altitude</div><div id="sim-alt" class="text-sm font-bold text-sky-400">0.0 m</div></div>
+          <div><div class="text-[9px] text-slate-400 uppercase">Distância</div><div id="sim-dist" class="text-sm font-bold text-emerald-400">0.0 m</div></div>
+          <div><div class="text-[9px] text-slate-400 uppercase">Velocidade</div><div id="sim-vel" class="text-sm font-bold text-amber-300">0.0 m/s</div></div>
+          <div><div class="text-[9px] text-slate-400 uppercase">Mach</div><div id="sim-mach" class="text-sm font-bold text-indigo-300">0.00 M</div></div>
+          <div><div class="text-[9px] text-slate-400 uppercase">Aceleração</div><div id="sim-acc" class="text-sm font-bold text-rose-400">0.0 G</div></div>
+          <div><div class="text-[9px] text-slate-400 uppercase">Tempo</div><div id="sim-time" class="text-sm font-bold text-white">0.00 s</div></div>
+        </div>
+
+        <div id="sim-phase-badge" class="glass-panel px-3 py-1.5 rounded-lg font-mono text-xs font-bold text-sky-300 border-sky-500/40 pointer-events-auto">
+          PRONTO NA BASE
+        </div>
+      </div>
+
+      <!-- CONTROLES DE REPRODUÇÃO DA SIMULAÇÃO -->
+      <div id="sim-controls" class="hidden absolute bottom-3 left-3 right-3 glass-panel rounded-2xl p-3 flex flex-col gap-2 z-10">
+        <div class="flex items-center gap-3">
+          <span id="sim-scrub-cur" class="font-mono text-xs text-slate-300 w-12">0.0s</span>
+          <input id="sim-timeline" type="range" min="0" max="1000" value="0" step="1" class="flex-1" />
+          <span id="sim-scrub-max" class="font-mono text-xs text-slate-400 w-12 text-right">0.0s</span>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button id="btn-launch" class="btn-ui btn-launch h-9 px-4">
+              <span class="ms">local_fire_department</span><span>LANÇAR FOGUETE</span>
+            </button>
+            <button id="btn-playpause" class="btn-ui h-9 px-3">
+              <span class="ms ms-sm" id="playpause-icon">play_arrow</span><span id="playpause-txt">Reproduzir</span>
+            </button>
+            <button id="btn-reset-sim" class="btn-ui h-9 px-3">
+              <span class="ms ms-sm">replay</span><span>Reiniciar</span>
+            </button>
+          </div>
+          <div class="flex items-center gap-1 font-mono text-xs">
+            <span class="text-slate-400 mr-1 text-[11px]">Vel:</span>
+            <button data-speed="0.25" class="speed-btn btn-ui h-7 px-2 text-[11px]">0.25x</button>
+            <button data-speed="0.5" class="speed-btn btn-ui h-7 px-2 text-[11px]">0.5x</button>
+            <button data-speed="1" class="speed-btn btn-ui active h-7 px-2 text-[11px]">1x</button>
+            <button data-speed="2" class="speed-btn btn-ui h-7 px-2 text-[11px]">2x</button>
+            <button data-speed="5" class="speed-btn btn-ui h-7 px-2 text-[11px]">5x</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAINEL DIREITO: INSPETOR PARAMÉTRICO (EDITOR) -->
+    <aside id="right-panel" class="w-80 shrink-0 bg-space-900/95 border-l border-slate-800 flex flex-col z-20 hidden lg:flex">
+      <div class="p-3 border-b border-slate-800 flex items-center justify-between">
+        <span id="inspector-title" class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+          <span class="ms ms-sm">tune</span>Inspetor Paramétrico
+        </span>
+        <button id="btn-close-inspector" class="lg:hidden btn-ui h-6 px-1.5"><span class="ms ms-sm">close</span></button>
+      </div>
+      <div id="inspector-content" class="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs"></div>
+    </aside>
+
+    <!-- MODO TELEMETRIA & GRÁFICOS -->
+    <section id="telemetry-section" class="hidden absolute inset-0 bg-space-950 overflow-y-auto p-4 sm:p-6 z-20">
+      <div class="max-w-7xl mx-auto space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-white flex items-center gap-2">
+              <span class="ms text-sky-400">monitoring</span><span>Telemetria & Análise de Voo (RK4)</span>
+            </h2>
+            <p class="text-xs text-slate-400">Atmosfera Padrão ISA, arrasto transônico e eventos verticais: ROD (Saída da Haste), BO (Fim da Queima), APO (Apogeu) e REC (Paraquedas).</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-recalc-telemetry" class="btn-ui"><span class="ms ms-sm text-sky-400">refresh</span>Recalcular</button>
+            <button id="btn-export-csv" class="btn-ui btn-emerald"><span class="ms ms-sm">download</span>Exportar .CSV</button>
+          </div>
+        </div>
+
+        <div id="telemetry-cards" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3 font-mono"></div>
+
+        <div class="glass-panel rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-purple-400 uppercase tracking-wider">Trajetória Balística — Altitude (m) vs Distância Horizontal (m)</span>
+            <span id="hover-traj" class="font-mono text-[11px] text-slate-400">Passe o mouse no gráfico</span>
+          </div>
+          <div class="h-60 w-full relative"><canvas id="chart-trajectory" class="w-full h-full"></canvas></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-sky-400 uppercase tracking-wider">Altitude (m) vs Tempo (s)</span>
+              <span id="hover-alt" class="font-mono text-[11px] text-slate-400">Passe o mouse no gráfico</span>
+            </div>
+            <div class="h-56 w-full relative"><canvas id="chart-altitude" class="w-full h-full"></canvas></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-emerald-400 uppercase tracking-wider">Velocidade (m/s) vs Tempo (s)</span>
+              <span id="hover-vel" class="font-mono text-[11px] text-slate-400">Passe o mouse no gráfico</span>
+            </div>
+            <div class="h-56 w-full relative"><canvas id="chart-velocity" class="w-full h-full"></canvas></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-amber-400 uppercase tracking-wider">Aceleração (G) vs Tempo (s)</span>
+              <span id="hover-acc" class="font-mono text-[11px] text-slate-400">Passe o mouse no gráfico</span>
+            </div>
+            <div class="h-56 w-full relative"><canvas id="chart-accel" class="w-full h-full"></canvas></div>
+          </div>
+          <div class="glass-panel rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-rose-400 uppercase tracking-wider">Empuxo do Motor (N) vs Tempo (s)</span>
+              <span id="hover-thrust" class="font-mono text-[11px] text-slate-400">Passe o mouse no gráfico</span>
+            </div>
+            <div class="h-56 w-full relative"><canvas id="chart-thrust" class="w-full h-full"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: ANÁLISE DE COMPONENTES (BARROWMAN) & OTIMIZADOR RK4 -->
+  <div id="modal-analysis" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="ms text-sky-400">science</span>Análise de Componentes (Barrowman) & Otimizador RK4
+        </h3>
+        <button class="btn-ui h-7 px-2" data-close-modal="modal-analysis"><span class="ms ms-sm">close</span></button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 text-slate-400">
+                <th class="py-2">Componente</th>
+                <th class="py-2">Massa (g)</th>
+                <th class="py-2">CG (cm)</th>
+                <th class="py-2">CNα</th>
+                <th class="py-2">CP (cm)</th>
+              </tr>
+            </thead>
+            <tbody id="analysis-table-body" class="font-mono divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+        <div class="bg-space-950 border border-slate-800 rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-emerald-400">Otimizador Automático de Alcance (Varredura RK4)</div>
+              <div class="text-[11px] text-slate-400">Simula ângulos de 28° a 52° e frações de líquido para encontrar e aplicar o máximo alcance.</div>
+            </div>
+            <button id="btn-run-optimizer" class="btn-ui btn-emerald"><span class="ms ms-sm">auto_awesome</span>Otimizar Agora</button>
+          </div>
+          <div id="optimizer-result" class="text-xs font-mono text-slate-300">Clique em "Otimizar Agora" para iniciar a varredura.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: OPENROCKET (.ORK), STL 1:1 mm E SVG CORTE A LASER 1:1 mm -->
+  <div id="modal-export" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="ms text-amber-400">inventory_2</span>OpenRocket (.ork) & Fabricação Digital (Escala Real 1:1 mm)
+        </h3>
+        <button class="btn-ui h-7 px-2" data-close-modal="modal-export"><span class="ms ms-sm">close</span></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div class="bg-space-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="font-bold text-sky-400 flex items-center gap-1.5"><span class="ms ms-sm">rocket</span>Compatibilidade OpenRocket (.ork)</div>
+          <div class="flex gap-2">
+            <button id="btn-export-ork" class="btn-ui btn-primary flex-1"><span class="ms ms-sm">upload_file</span>Exportar .ork</button>
+            <label class="btn-ui flex-1 cursor-pointer"><span class="ms ms-sm">folder_open</span>Importar .ork<input id="input-import-ork" type="file" accept=".ork,.xml" class="hidden" /></label>
+          </div>
+        </div>
+        <div class="bg-space-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="font-bold text-amber-400 flex items-center gap-1.5"><span class="ms ms-sm">view_in_ar</span>Impressão 3D (.STL Binário 1:1 em Milímetros)</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-stl="all" class="btn-stl btn-ui"><span class="ms ms-sm">rocket_launch</span>Foguete Completo</button>
+            <button data-stl="nose" class="btn-stl btn-ui"><span class="ms ms-sm">change_history</span>Apenas Nariz</button>
+            <button data-stl="fin" class="btn-stl btn-ui"><span class="ms ms-sm">polyline</span>1 Aleta Deitada</button>
+            <button data-stl="body" class="btn-stl btn-ui"><span class="ms ms-sm">view_column</span>Fuselagem</button>
+          </div>
+        </div>
+        <div class="bg-space-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
+          <div class="font-bold text-emerald-400 flex items-center gap-1.5"><span class="ms ms-sm">content_cut</span>Corte a Laser (.SVG 1:1 mm com Barra de Calibração 100 mm)</div>
+          <button id="btn-export-svg" class="btn-ui btn-emerald w-full"><span class="ms ms-sm">download</span>Baixar Molde das Aletas (.svg 1:1 mm)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITOR CENTRALIZADO DE ALETAS LIVRES + ARREDONDAMENTO DE VÉRTICES -->
+  <div id="modal-fin-editor" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col shadow-2xl">
+      <div class="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2">
+          <span class="ms text-amber-400">polyline</span>Editor de Aletas Livres (Centralizado + Arredondamento)
+        </h3>
+        <button class="btn-ui h-7 px-2" data-close-modal="modal-fin-editor"><span class="ms ms-sm">close</span></button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-finpreset="mobfog" class="fin-modal-preset btn-ui h-7 px-2.5 text-[11px]">Trapezoidal</button>
+            <button data-finpreset="delta" class="fin-modal-preset btn-ui h-7 px-2.5 text-[11px]">Delta</button>
+            <button data-finpreset="swept" class="fin-modal-preset btn-ui h-7 px-2.5 text-[11px]">Enflechada</button>
+            <button data-finpreset="elliptic" class="fin-modal-preset btn-ui h-7 px-2.5 text-[11px]">Elíptica</button>
+            <button id="btn-modal-fin-add" class="btn-ui h-7 px-2.5 text-[11px] text-sky-300"><span class="ms ms-sm">add</span>Ponto</button>
+            <button id="btn-modal-fin-del" class="btn-ui h-7 px-2.5 text-[11px] text-rose-300"><span class="ms ms-sm">delete</span>Remover</button>
+          </div>
+          <div class="flex items-center gap-2 bg-space-950 px-2.5 py-1 rounded-lg border border-slate-800">
+            <span class="text-slate-400 text-[11px]">Arredondar:</span>
+            <label class="flex items-center gap-1 text-[11px]">R(cm)
+              <input id="fin-round-radius" type="number" value="1.5" step="0.2" min="0.2" max="5" class="w-14 h-6 bg-space-800 border border-slate-700 rounded px-1.5 text-white font-mono" />
+            </label>
+            <label class="flex items-center gap-1 text-[11px]">Âng(°)
+              <input id="fin-round-angle" type="number" value="90" step="10" min="20" max="160" class="w-14 h-6 bg-space-800 border border-slate-700 rounded px-1.5 text-white font-mono" />
+            </label>
+            <button id="btn-modal-fin-round" class="btn-ui btn-primary h-6 px-2 text-[11px]">
+              <span class="ms ms-sm">rounded_corner</span>Aplicar
+            </button>
+          </div>
+        </div>
+        <canvas id="modal-fin-canvas" width="720" height="360" class="w-full rounded-xl border border-slate-800 bg-space-950 cursor-crosshair touch-none"></canvas>
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+          <span>Clique para selecionar e arraste qualquer ponto (inclusive na base azul y = 0 cm colada no corpo).</span>
+          <span id="modal-fin-info" class="font-mono text-sky-400">Selecione um ponto para editar ou arredondar</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 bg-space-900 border border-sky-500/60 text-white px-4 py-2 rounded-xl shadow-2xl text-xs font-medium hidden items-center gap-2 z-50">
+    <span class="ms ms-sm text-sky-400">info</span><span id="toast-msg"></span>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

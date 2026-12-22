@@ -1,0 +1,44 @@
+/**
+ * Química do propelente vinagre + bicarbonato (lei dos gases ideais + lei de Henry).
+ */
+import { refreshAll } from '../app/controller.js';
+import { state } from '../core/state.js';
+import { showToast } from '../ui/modals.js';
+
+// 'follow' | 'side' | 'tower' | 'onboard'
+export function computeVinegarChemistry() {
+  const pet = state.config.pet;
+  const Vtot = pet.volumeL;
+  const Vliq = Math.min(Vtot * 0.85, Math.max(0.1, pet.vinegarML / 1000));
+  const Vgas = Math.max(0.12, Vtot - Vliq);
+  const nAcid = (Vliq * 1000 * (pet.vinegarAcidity / 100)) / 60.052;
+  const nBicarb = pet.bakingSodaG / 84.007;
+  const nCO2 = Math.min(nAcid, nBicarb);
+  // Lei dos Gases Ideais + Lei de Henry (CO2 dissolvido em água a 25°C, kH ~ 0.034 mol/(L*atm))
+  const R = 0.082057, T = 298.15;
+  const P_atm = (nCO2 + (1.0 * Vgas) / (R * T)) / (Vgas / (R * T) + 0.034 * Vliq);
+  const psi = Math.min(250, Math.max(0, (P_atm - 1.0) * 14.696));
+  return { psi, waterPct: (Vliq / Vtot) * 100, nCO2, Vliq };
+}
+
+export function calculateIdealVinegarFor200PSI() {
+  const pet = state.config.pet;
+  const Vtot = pet.volumeL;
+  const acid = pet.vinegarAcidity;
+  const targetAtm = 1.0 + 200.0 / 14.696;
+  const R = 0.082057, T = 298.15;
+  const cAcidMolPerL = (acid * 10.0) / 60.052;
+  const denom = R * T * (cAcidMolPerL - 0.034 * targetAtm) + (targetAtm - 1.0);
+  const bestVliq = Math.min(Vtot * 0.72, Math.max(Vtot * 0.25, ((targetAtm - 1.0) * Vtot) / Math.max(0.1, denom)));
+  const Vgas = Math.max(0.15, Vtot - bestVliq);
+  const nReq = targetAtm * (Vgas / (R * T) + 0.034 * bestVliq) - (Vgas / (R * T));
+
+  pet.vinegarML = Math.round(bestVliq * 1000);
+  pet.bakingSodaG = Math.round(nReq * 84.007);
+  const chem = computeVinegarChemistry();
+  pet.pressurePSI = Math.round(chem.psi);
+  pet.waterPct = Math.round(chem.waterPct);
+
+  refreshAll();
+  showToast(`Ideal p/ 200 PSI: ${pet.vinegarML} mL vinagre (${acid}%) + ${pet.bakingSodaG} g bicarbonato.`);
+}
