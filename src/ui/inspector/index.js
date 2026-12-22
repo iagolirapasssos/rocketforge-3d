@@ -16,6 +16,11 @@ import { renderNoseConePanel } from './panels/nosecone.js';
 import { renderParachutePanel } from './panels/parachute.js';
 import { renderRocketPanel } from './panels/rocket.js';
 import { renderTransitionPanel } from './panels/transition.js';
+import {
+  renderBulkheadPanel, renderCenteringRingPanel, renderCouplerPanel, renderEngineBlockPanel, renderPodSetPanel,
+  renderRailButtonPanel, renderShockCordPanel, renderStreamerPanel, renderTubeFinPanel,
+} from './panels/parts.js';
+import { renderStagePanel } from './panels/stage.js';
 
 /** Panels for component types (receive the component) and for the fixed tree entries. */
 const INSPECTOR_PANELS = {
@@ -28,6 +33,15 @@ const INSPECTOR_PANELS = {
   mass: renderMassPanel,
   parachute: renderParachutePanel,
   custom: renderCustomPanel,
+  tubefinset: renderTubeFinPanel,
+  railbutton: renderRailButtonPanel,
+  podset: renderPodSetPanel,
+  tubecoupler: renderCouplerPanel,
+  centeringring: renderCenteringRingPanel,
+  bulkhead: renderBulkheadPanel,
+  engineblock: renderEngineBlockPanel,
+  shockcord: renderShockCordPanel,
+  streamer: renderStreamerPanel,
   rocket: renderRocketPanel,
   motor: renderMotorPanel,
   env: renderEnvPanel,
@@ -37,6 +51,8 @@ export function renderInspector() {
   const box = document.getElementById('inspector-content');
   const title = document.getElementById('inspector-title');
   const found = findComponent(state.config, state.selectedComp);
+  const stage = /^stage-(\d+)$/.exec(state.selectedComp || '');
+  if (stage) return renderStagePanel({ box, title, index: +stage[1] });
   if (!found && !['rocket', 'motor', 'env'].includes(state.selectedComp)) {
     state.selectedComp = state.config.components[0]?.id || 'rocket';
     return renderInspector();

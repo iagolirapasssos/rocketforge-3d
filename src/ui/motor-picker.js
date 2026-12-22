@@ -16,6 +16,8 @@ import { closeModal, openModal, showToast } from './modals.js';
 const MAX_ROWS = 400;
 let selectedId = null;
 let initialized = false;
+/** The mount being edited: null = the main motor (config.motor), or another motor mount component. */
+let target = null;
 
 /** Draws a thrust curve (N vs s) on a canvas. */
 export function drawThrustCurve(canvas, motor) {
@@ -47,6 +49,7 @@ export function drawThrustCurve(canvas, motor) {
 }
 
 function mountDiameter() {
+  if (target) return target.type === 'innertube' ? target.diameter : null;
   const layout = state.aeroMetrics.layout;
   return layout ? findMotorMount(layout).diameter : null;
 }
@@ -86,12 +89,24 @@ function renderList() {
 /** Predicted flight with a motor, without changing the current design. */
 function predict(motorId) {
   const cfg = state.config;
+  const ds = motorDelays(getMotor(motorId)).filter(d => d !== 'P');
+  const delay = ds[Math.floor(ds.length / 2)] ?? 'P';
+  if (target) {
+    const saved = target.motor;
+    try {
+      target.motor = { ...(saved || {}), id: motorId, delay };
+      return runFlightSimulation(cfg.env).simSummary;
+    } finally {
+      target.motor = saved;
+      if (saved === undefined) delete target.motor;
+      computeRocketPhysics();
+    }
+  }
   const saved = { id: cfg.motor.id, delay: cfg.motor.delay, mode: cfg.propulsionMode };
   try {
     cfg.motor.id = motorId;
     cfg.propulsionMode = 'solid';
-    const ds = motorDelays(getMotor(motorId)).filter(d => d !== 'P');
-    cfg.motor.delay = ds[Math.floor(ds.length / 2)] ?? 'P';
+    cfg.motor.delay = delay;
     return runFlightSimulation(cfg.env).simSummary;
   } finally {
     cfg.motor.id = saved.id; cfg.motor.delay = saved.delay; cfg.propulsionMode = saved.mode;
@@ -134,10 +149,20 @@ function renderPreview() {
 function useMotor(id) {
   const m = getMotor(id);
   pushHistory();
-  state.config.propulsionMode = 'solid';
-  state.config.motor.id = m.id;
   const ds = motorDelays(m).filter(d => d !== 'P');
-  state.config.motor.delay = ds[Math.floor(ds.length / 2)] ?? 'P';
+  const delay = ds[Math.floor(ds.length / 2)] ?? 'P';
+  if (target) {
+    target.motorMount = true;
+    const prev = { ...(target.motor || {}) };
+    delete prev.designation; delete prev.manufacturer; delete prev.digest;
+    target.motor = { ignitionEvent: 'automatic', ignitionDelay: 0, overhang: 0, ...prev, id: m.id, delay };
+  } else {
+    state.config.propulsionMode = 'solid';
+    state.config.motor.id = m.id;
+    state.config.motor.delay = delay;
+    // Names read from an OpenRocket file belonged to the previous motor.
+    delete state.config.motor.designation; delete state.config.motor.manufacturer; delete state.config.motor.digest;
+  }
   closeModal('modal-motor-picker');
   refreshAll();
   showToast(t('toast.motorSelected', { name: `${m.mfr} ${m.name}` }));
@@ -159,9 +184,11 @@ function initFilters() {
   }
 }
 
-export function openMotorPicker() {
+/** Opens the picker for the main motor, or for another motor mount (`mountComp`). */
+export function openMotorPicker(mountComp = null) {
+  target = mountComp && mountComp.id ? mountComp : null;
   initFilters();
-  selectedId = state.config.motor.id;
+  selectedId = target ? (target.motor?.id || state.config.motor.id) : state.config.motor.id;
   const current = getMotor(selectedId);
   selectedId = current.id;
   document.getElementById('mp-class').value = current.impulseClass;

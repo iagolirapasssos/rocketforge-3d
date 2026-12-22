@@ -6,18 +6,24 @@ import { onComponentPicked } from './layout.js';
 import { refreshAll } from '../app/controller.js';
 import { rocketName, state } from '../core/state.js';
 import {
-  AXIAL_TYPES, CHILD_TYPES, COMPONENT_META,
-  addComponent, duplicateComponent, findComponent, moveComponent, removeComponent,
+  AXIAL_TYPES, COMPONENT_META, EXTERNAL_TYPES, INTERNAL_TYPES,
+  addComponent, addStage, canHoldChildren, duplicateComponent, findComponent, findParentContainer, moveComponent, removeComponent, stageCount,
 } from '../core/components.js';
 import { canRedo, canUndo, discardLastHistory, pushHistory, redo, undo } from '../core/history.js';
 import { getMotor } from '../data/motors.js';
 import { t } from '../i18n/index.js';
 import { renderInspector } from './inspector/index.js';
+import { stageLabel } from './inspector/panels/stage.js';
 import { showToast } from './modals.js';
 
 /** Display name of a component: its own name or the translated type name. */
 export function componentLabel(c) {
   return c.name || (c.nameKey ? t(c.nameKey) : t(`comp.${c.type}`));
+}
+
+/** Shortens long decimals (imported OpenRocket values) to 4 significant digits. */
+function tidy(text) {
+  return text.replace(/\d+\.\d{3,}/g, (m) => String(+(+m).toPrecision(4)));
 }
 
 function subtitle(c) {
@@ -28,10 +34,19 @@ function subtitle(c) {
     case 'transition': return `${c.length} cm · Ø→${c.aftDiameter} cm`;
     case 'finset': return `${c.count}× · ${t(`finmode.${c.mode}`)}`;
     case 'launchlug': return `${c.length} cm · Ø${c.diameter} cm`;
-    case 'innertube': return `Ø${c.diameter} × ${c.length} cm${c.motorMount ? ` · ${t('tree.motorMount')}` : ''}`;
+    case 'innertube': return `Ø${c.diameter} × ${c.length} cm${(c.cluster || 'single') !== 'single' ? ` · ${c.cluster}` : ''}${c.motorMount ? ` · ${t('tree.motorMount')}` : ''}`;
     case 'mass': return `${c.mass} g · ${t(`masskind.${c.kind || 'payload'}`)}`;
-    case 'parachute': return c.enabled === false ? t('common.disabled') : `Ø${c.diameter} cm · Cd ${c.cd}`;
+    case 'parachute': return c.enabled === false ? t('common.disabled') : `Ø${c.diameter} cm · Cd ${c.autoCd ? 0.8 : c.cd}`;
     case 'custom': return `${c.mass} g · ${state.assets[c.assetId]?.name || t('tree.fileMissing')}`;
+    case 'tubefinset': return `${c.count}× · ${c.length} cm`;
+    case 'railbutton': return `${c.count || 1}× · Ø${c.outerDiameter} cm`;
+    case 'podset': return `${c.count}× · ${t(c.booster ? 'tree.boosters' : 'tree.pods')}`;
+    case 'tubecoupler':
+    case 'centeringring':
+    case 'bulkhead':
+    case 'engineblock': return `${c.length} cm${c.autoDiameter !== false ? ` · ${t('tree.auto')}` : ` · Ø${c.diameter} cm`}`;
+    case 'shockcord': return `${c.cordLength} cm`;
+    case 'streamer': return c.enabled === false ? t('common.disabled') : `${c.stripLength} × ${c.stripWidth} cm`;
     default: return '';
   }
 }
@@ -45,15 +60,15 @@ function itemHTML(c, depth) {
       <span class="ms ${meta.color}">${meta.icon}</span>
       <div class="min-w-0">
         <div class="text-xs font-semibold truncate">${escapeHtml(componentLabel(c))}</div>
-        <div class="text-[10px] font-mono text-slate-400 truncate">${escapeHtml(subtitle(c))}</div>
+        <div class="text-[10px] font-mono text-slate-400 truncate">${escapeHtml(tidy(subtitle(c)))}</div>
       </div>
     </button>`;
 }
 
-function fixedItemHTML(id, icon, color, label, sub) {
+function fixedItemHTML(id, icon, color, label, sub, depth = 0) {
   const active = id === state.selectedComp ? 'comp-item-active' : 'text-slate-300 hover:bg-space-800/70 border-l-3 border-transparent';
   return `
-    <button data-comp="${id}" class="comp-btn w-full text-left px-2.5 py-1.5 rounded-lg transition flex items-center gap-2 ${active}">
+    <button data-comp="${id}" class="comp-btn w-full text-left pr-2.5 py-1.5 rounded-lg transition flex items-center gap-2 ${active}" style="padding-left:${10 + depth * 16}px">
       <span class="ms ${color}">${icon}</span>
       <div class="min-w-0">
         <div class="text-xs font-semibold truncate">${escapeHtml(label)}</div>
@@ -71,9 +86,17 @@ export function renderComponentTree() {
   const cfg = state.config;
   let html = fixedItemHTML('rocket', 'rocket', 'text-sky-300', rocketName(cfg, t) || t('comp.rocket'), t(`finish.${cfg.finish}`));
   html += '<div class="h-px bg-slate-800 my-1"></div>';
-  for (const c of cfg.components) {
-    html += itemHTML(c, 0);
-    for (const ch of c.children || []) html += itemHTML(ch, 1);
+  // Stages (when there is more than one), then every part with its nested parts and pods.
+  const nStages = stageCount(cfg);
+  const walk = (list, depth) => list.forEach(c => {
+    html += itemHTML(c, depth);
+    walk(c.children || [], depth + 1);
+    walk(c.components || [], depth + 1);
+  });
+  for (let i = 0; i < nStages; i++) {
+    const comps = cfg.components.filter(c => (c.stage || 0) === i);
+    if (nStages > 1) html += fixedItemHTML(`stage-${i}`, 'layers', 'text-violet-300', stageLabel(cfg, i), t('tree.stageParts', { n: comps.length }));
+    walk(comps, nStages > 1 ? 1 : 0);
   }
   html += '<div class="h-px bg-slate-800 my-1"></div>';
   const motorSub = cfg.propulsionMode === 'solid'
@@ -117,17 +140,41 @@ function updateToolbar() {
 /** Target body tube for a new child: the selected tube, the parent of the selected child, or the last tube. */
 function targetTubeId() {
   const f = findComponent(state.config, state.selectedComp);
+  const stage = /^stage-(\d+)$/.exec(state.selectedComp || '');
+  if (stage) {
+    const tubes = state.config.components.filter(c => (c.stage || 0) === +stage[1] && c.type === 'bodytube');
+    return tubes[tubes.length - 1]?.id || null;
+  }
   if (!f) return null;
-  if (f.comp.type === 'bodytube') return f.comp.id;
-  if (f.parent) return f.parent.id;
-  return null;
+  if (canHoldChildren(f.comp.type)) return f.comp.id;
+  if (f.comp.type === 'podset') {
+    const tubes = (f.comp.components || []).filter(c => canHoldChildren(c.type));
+    return tubes[tubes.length - 1]?.id || null;
+  }
+  return findParentContainer(state.config, f.comp.id)?.id || null;
+}
+
+/** Where a new body part goes: after the selected part (or inside the selected pod set / stage). */
+function targetAfterId(type) {
+  const f = findComponent(state.config, state.selectedComp);
+  const stage = /^stage-(\d+)$/.exec(state.selectedComp || '');
+  if (stage) {
+    const comps = state.config.components.filter(c => (c.stage || 0) === +stage[1]);
+    return comps[comps.length - 1]?.id || null;
+  }
+  if (!f) return null;
+  if (!AXIAL_TYPES.includes(type)) return null;
+  if (f.comp.type === 'podset') return f.comp.id;
+  if (!f.parent || f.parent.type === 'podset') return f.comp.id;
+  // A part attached to a body: the new body part goes after that body.
+  let g = f;
+  while (g.parent && g.parent.type !== 'podset') g = findComponent(state.config, g.parent.id);
+  return g.comp.id;
 }
 
 export function addNewComponent(type, overrides = {}) {
   pushHistory();
-  const f = findComponent(state.config, state.selectedComp);
-  const afterId = f ? (f.parent ? f.parent.id : f.comp.id) : null;
-  const comp = addComponent(state.config, type, { afterId, parentId: targetTubeId(), overrides });
+  const comp = addComponent(state.config, type, { afterId: targetAfterId(type), parentId: targetTubeId(), overrides });
   if (!comp) {
     discardLastHistory();
     showToast(t(type === 'nosecone' ? 'toast.oneNose' : 'toast.needBodyTube'));
@@ -141,21 +188,29 @@ export function addNewComponent(type, overrides = {}) {
 function renderAddMenu() {
   const menu = document.getElementById('add-comp-menu');
   const hasNose = state.config.components.some(c => c.type === 'nosecone');
+  const inPod = () => { const f = findComponent(state.config, state.selectedComp); return !!f && (f.comp.type === 'podset' || f.parent?.type === 'podset'); };
   const entry = (type, disabled) => {
     const meta = COMPONENT_META[type];
     return `<button data-add="${type}" class="add-comp-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left hover:bg-space-800 disabled:opacity-40" ${disabled ? 'disabled' : ''}>
       <span class="ms ms-sm ${meta.color}">${meta.icon}</span><span>${t(`comp.${type}`)}</span></button>`;
   };
+  const head = (key) => `<div class="px-2.5 pt-2 pb-0.5 text-[10px] uppercase tracking-wider text-slate-500">${t(key)}</div>`;
   menu.innerHTML = `
-    <div class="px-2.5 pt-1 pb-0.5 text-[10px] uppercase tracking-wider text-slate-500">${t('tree.addBody')}</div>
-    ${AXIAL_TYPES.map(type => entry(type, type === 'nosecone' && hasNose)).join('')}
-    <div class="px-2.5 pt-2 pb-0.5 text-[10px] uppercase tracking-wider text-slate-500">${t('tree.addAttached')}</div>
-    ${CHILD_TYPES.filter(type => type !== 'custom').map(type => entry(type, false)).join('')}
+    ${head('tree.addBody')}
+    ${AXIAL_TYPES.map(type => entry(type, type === 'nosecone' && hasNose && !inPod())).join('')}
+    ${head('tree.addOutside')}
+    ${EXTERNAL_TYPES.map(type => entry(type, false)).join('')}
+    ${head('tree.addInside')}
+    ${INTERNAL_TYPES.map(type => entry(type, false)).join('')}
+    ${head('tree.addMore')}
     <button data-add="custom-import" class="add-comp-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left hover:bg-space-800">
-      <span class="ms ms-sm text-fuchsia-400">deployed_code</span><span>${t('tree.import3d')}</span></button>`;
+      <span class="ms ms-sm text-fuchsia-400">deployed_code</span><span>${t('tree.import3d')}</span></button>
+    <button data-add="stage" class="add-comp-item w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-xs text-left hover:bg-space-800">
+      <span class="ms ms-sm text-violet-300">layers</span><span>${t('tree.addStage')}</span></button>`;
   menu.querySelectorAll('.add-comp-item').forEach(btn => btn.addEventListener('click', () => {
     menu.classList.add('hidden');
     if (btn.dataset.add === 'custom-import') document.getElementById('input-import-3d').click();
+    else if (btn.dataset.add === 'stage') structural(() => { const tube = addStage(state.config); state.selectedComp = tube.id; return true; });
     else addNewComponent(btn.dataset.add);
   }));
 }

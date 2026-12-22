@@ -2,7 +2,7 @@
  * Application controller: global refresh, tab switching (Editor, Simulation, Telemetry) and launch.
  */
 import { onWindowResize } from './loop.js';
-import { getRecovery } from '../core/components.js';
+import { componentsOfType, getRecovery } from '../core/components.js';
 import { state } from '../core/state.js';
 import { t } from '../i18n/index.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
@@ -24,7 +24,7 @@ export function syncSimControls() {
   document.getElementById('sim-ctl-wind').value = state.config.env.windSpeed;
   document.getElementById('sim-ctl-wind-val').textContent = `${state.config.env.windSpeed.toFixed(1)} m/s`;
   const chute = getRecovery(state.config) || null;
-  const anyChute = state.config.components.some(c => (c.children || []).some(ch => ch.type === 'parachute'));
+  const anyChute = componentsOfType(state.config, 'parachute').length + componentsOfType(state.config, 'streamer').length > 0;
   const chuteBox = document.getElementById('sim-ctl-chute');
   chuteBox.checked = !!chute;
   chuteBox.disabled = !anyChute;

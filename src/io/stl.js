@@ -2,7 +2,7 @@
  * Binary STL export (1:1, millimeters) for 3D printing: the whole rocket, the selected
  * component, or one fin lying flat.
  */
-import { findComponent } from '../core/components.js';
+import { componentsOfType, findComponent } from '../core/components.js';
 import { state } from '../core/state.js';
 import { t } from '../i18n/index.js';
 import { gfx } from '../render/context.js';
@@ -14,7 +14,7 @@ import { downloadBlob } from './download.js';
 export function exportSTL(scope) {
   const sel = findComponent(state.config, state.selectedComp)?.comp;
   if (scope === 'selected' && !sel) { showToast(t('toast.selectComponent')); return; }
-  if (scope === 'fin' && sel?.type !== 'finset' && !state.config.components.some(c => (c.children || []).some(ch => ch.type === 'finset'))) {
+  if (scope === 'fin' && sel?.type !== 'finset' && !componentsOfType(state.config, 'finset').length) {
     showToast(t('toast.noFins')); return;
   }
   const finSetId = sel?.type === 'finset' ? sel.id : null;

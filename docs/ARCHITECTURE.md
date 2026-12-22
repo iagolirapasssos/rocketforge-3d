@@ -86,3 +86,19 @@ English is the default and the fallback. The chosen language is saved in `localS
 `tests/*.test.mjs` run with `node --test` and cover physics (golden results and a comparison with
 the original single-file app), the component model, the motor catalogue, OpenRocket round trips,
 translations, and the PWA/version files.
+
+`tests/openrocket.test.mjs` also opens OpenRocket's own example rockets when they are present in
+`.cache/openrocket-examples` (or the folder in `OPENROCKET_EXAMPLES`). The CI test job downloads
+them from the OpenRocket repository at a fixed commit; they are GPL files, so they are not stored
+in this repository. Locally those tests are skipped unless you download them.
+
+## OpenRocket format
+
+- `src/io/ork-format.js` turns `rocket.ork` XML into a RocketForge config and back. Each imported
+  part keeps its original XML in `comp.ork.raw` and a signature of its fields; when the signature
+  still matches on save, the original XML is written back unchanged, otherwise the part is
+  regenerated. Document parts RocketForge does not edit (other flight configurations, simulations, decals) are
+  carried in `cfg.ork`.
+- `src/io/openrocket.js` is the UI glue: reading `.ork` ZIP/GZIP files and writing them.
+- `src/physics/drag-model.js` follows the drag method described in OpenRocket's technical
+  documentation (own implementation, no OpenRocket code).

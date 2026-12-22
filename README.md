@@ -13,8 +13,11 @@ The interface is in **English** (default), **Português** and **Español**.
 ## What it does
 
 - **Free rocket design, like OpenRocket.** Build the rocket from parts: nose cone, body tubes,
-  transitions, fin sets (trapezoidal, elliptical or freeform), launch lugs, inner tubes and motor
-  mounts, mass components, parachutes. Move, duplicate and delete parts, with undo and redo.
+  transitions, fin sets (trapezoidal, elliptical, freeform and tube fins), launch lugs, rail
+  buttons, inner tubes and clustered motor mounts, centering rings, couplers, bulkheads, engine
+  blocks, mass components, shock cords, parachutes and streamers, extra stages and pods or side
+  boosters. Mass, CG and drag overrides work as in OpenRocket. Move, duplicate and delete parts,
+  with undo and redo.
 - **3D parts from other tools.** Import STL, OBJ or glTF/GLB files, attach them to any body tube,
   and set their scale, position, rotation and mass.
 - **Hundreds of real motors.** 789 motors from [ThrustCurve.org](https://www.thrustcurve.org/)
@@ -23,13 +26,32 @@ The interface is in **English** (default), **Português** and **Español**.
 - **Water and vinegar rockets.** PET bottle rockets powered by water and compressed air, or by the
   CO2 from vinegar and baking soda.
 - **Physics.** Barrowman center of pressure, center of gravity, stability in calibers, ISA
-  atmosphere, transonic drag and an RK4 flight simulation with launch rod, wind and parachute.
+  atmosphere, OpenRocket's drag method (skin friction, pressure, base, fins, tube fins, lugs and
+  rail buttons) and an RK4 flight simulation with launch rod, wind, staging, boosters and
+  recovery.
 - **Realistic rendering.** Procedural textures for each material (cardboard, balsa, plywood,
   carbon fiber, fiberglass, aluminum, 3D print), a studio mode with soft shadows, and high
   resolution PNG export.
-- **Fabrication.** Export to OpenRocket (`.ork`) and import from it, 3D printing STL at 1:1 scale
-  in millimeters, and laser cutting SVG templates for the fins.
+- **OpenRocket files.** Opens `.ork` files with every part, stage, pod, cluster, override and
+  motor configuration, and saves them back without losing anything (see below).
+- **Fabrication.** 3D printing STL at 1:1 scale in millimeters, and laser cutting SVG templates
+  for the fins.
 - **Telemetry.** Charts of altitude, speed, acceleration, thrust and trajectory, and CSV export.
+
+## OpenRocket compatibility
+
+RocketForge reads and writes OpenRocket's `.ork` format. It is tested against the 16 example
+rockets that ship with OpenRocket (file format 1.11):
+
+- **Round trip.** Opening an example and saving it again gives back the same rocket, part by part.
+  Parts you don't touch are written back exactly as they were, so settings RocketForge doesn't
+  edit (appearances, decals, other flight configurations, simulations) are kept.
+- **Motors.** Motors from the catalogue are matched by maker and designation, and motors embedded
+  in the file are loaded from it.
+- **Results.** Against the values stored by OpenRocket in the examples: mass and CG within 1%
+  (most within 0.5%), CP within 4%, coast drag within 5% and apogee within 5%.
+- **Not covered.** Simulation extensions and scripts are kept in the file but not run; only the
+  default flight configuration is simulated.
 
 There is also a single-file version (`rocketforge-3d-offline.html`) that opens without a server,
 for example inside an App Inventor or Kodular WebView. Each release on GitHub has it attached.

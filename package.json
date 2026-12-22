@@ -23,6 +23,7 @@
     "esbuild": "^0.25.0",
     "eslint": "^9.0.0",
     "jsdom": "^25.0.1",
+    "jszip": "^3.10.2",
     "thrustcurve-db": "^4.0.8"
   },
   "license": "SEE LICENSE IN LICENSE"

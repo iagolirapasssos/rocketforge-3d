@@ -90,8 +90,8 @@ export function bindGlobalEvents() {
     syncSimControls(); state.simTime = 0; refreshAll(false);
   });
   document.getElementById('sim-ctl-chute').addEventListener('change', (e) => {
-    const chutes = componentsOfType(state.config, 'parachute');
-    if (chutes[0]) chutes[0].enabled = e.target.checked;
+    // Every parachute and streamer opens (or stays packed) together.
+    for (const c of [...componentsOfType(state.config, 'parachute'), ...componentsOfType(state.config, 'streamer')]) c.enabled = e.target.checked;
     state.simTime = 0; refreshAll(false);
   });
   document.getElementById('sim-ctl-vacuum').addEventListener('change', (e) => {

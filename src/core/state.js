@@ -3,6 +3,8 @@
  * Every module reads and writes here (e.g. state.config, state.simTime).
  */
 import { PRESETS } from '../data/presets.js';
+import { migrateConfig } from './components.js';
+import { registerEmbeddedMotors } from '../data/motors.js';
 
 export const state = {
   // Rocket design and editor
@@ -32,7 +34,9 @@ export const state = {
 
 /** Replaces the current rocket design (deep copy) and selects its nose cone. */
 export function loadConfig(cfg) {
-  state.config = JSON.parse(JSON.stringify(cfg));
+  state.config = migrateConfig(JSON.parse(JSON.stringify(cfg)));
+  // Motors that came inside an OpenRocket file travel with the design.
+  if (state.config.ork?.files) registerEmbeddedMotors(state.config.ork.files);
   state.selectedComp = state.config.components[0]?.id || 'motor';
   state.selectedFinPtIdx = 1;
 }

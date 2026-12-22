@@ -2,8 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  addComponent, removeComponent, moveComponent, duplicateComponent, findComponent,
-  layoutRocket, findMotorMount, getRecovery, walkComponents,
+  addComponent, addStage, clusterOffsets, componentsOfType, duplicateComponent, findComponent, findMotorMount, getRecovery, layoutRocket, motorMounts, moveComponent, podRadialDistance, removeComponent, stageCount, walkComponents,
 } from '../src/core/components.js';
 import { state, loadConfig } from '../src/core/state.js';
 import { pushHistory, undo, redo } from '../src/core/history.js';
@@ -58,18 +57,21 @@ test('the last body tube cannot be removed', () => {
   assert.equal(removeComponent(cfg, tubes[tubes.length - 1].id), false);
 });
 
-test('attached parts go into a body tube and are positioned from its top or bottom', () => {
+test('attached parts go into a body tube and are positioned like in OpenRocket', () => {
   const cfg = fresh();
-  const lug = addComponent(cfg, 'launchlug', { overrides: { length: 3, positionRef: 'bottom', offset: 1 } });
+  const lug = addComponent(cfg, 'launchlug', { overrides: { length: 3, positionRef: 'bottom', offset: -1 } });
   const f = findComponent(cfg, lug.id);
   assert.equal(f.parent.type, 'bodytube');
-  const layout = layoutRocket(cfg);
-  const parentItem = layout.items.find(it => it.comp.id === f.parent.id);
-  const child = parentItem.children.find(ch => ch.comp.id === lug.id);
-  assert.equal(child.x0, parentItem.x0 + f.parent.length - 3 - 1);
-  lug.positionRef = 'top';
-  const child2 = layoutRocket(cfg).items.find(it => it.comp.id === f.parent.id).children.find(ch => ch.comp.id === lug.id);
-  assert.equal(child2.x0, parentItem.x0 + 1);
+  const at = () => layoutRocket(cfg).items.find(it => it.comp.id === f.parent.id).children.find(ch => ch.comp.id === lug.id).x0;
+  const parentItem = layoutRocket(cfg).items.find(it => it.comp.id === f.parent.id);
+  // Bottom: a positive offset moves the part toward the tail (OpenRocket's convention).
+  assert.equal(at(), parentItem.x0 + f.parent.length - 3 - 1);
+  lug.positionRef = 'top'; lug.offset = 1;
+  assert.equal(at(), parentItem.x0 + 1);
+  lug.positionRef = 'middle'; lug.offset = 0;
+  assert.equal(at(), parentItem.x0 + (f.parent.length - 3) / 2);
+  lug.positionRef = 'absolute'; lug.offset = 12;
+  assert.equal(at(), 12);
 });
 
 test('duplicating a fin set adds fins and moves the center of pressure back', () => {
@@ -113,4 +115,30 @@ test('undo and redo restore the design', () => {
   assert.equal(JSON.stringify(state.config), before);
   assert.ok(redo());
   assert.equal(JSON.stringify(state.config), after);
+});
+
+test('pods sit on the body by OpenRocket radius methods', () => {
+  assert.equal(podRadialDistance({ radialMethod: 'surface' }, 2, 1), 3);
+  assert.equal(podRadialDistance({ radialMethod: 'relative', radialValue: 0.5 }, 2, 1), 3.5);
+  assert.equal(podRadialDistance({ radialMethod: 'free', radialValue: 7 }, 2, 1), 7);
+  assert.equal(podRadialDistance({ radialMethod: 'coaxial' }, 2, 1), 0);
+});
+
+test('a clustered inner tube holds one motor per tube', () => {
+  const cfg = fresh();
+  const tube = componentsOfType(cfg, 'bodytube').pop();
+  tube.children = (tube.children || []).filter(c => c.type !== 'innertube');
+  const mount = addComponent(cfg, 'innertube', { parentId: tube.id, overrides: { motorMount: true, cluster: '4-ring', diameter: 1.9 } });
+  assert.equal(clusterOffsets(mount).length, 4);
+  cfg.propulsionMode = 'solid';
+  const mounts = motorMounts(cfg, layoutRocket(cfg));
+  assert.equal(mounts.find(m => m.comp === mount).count, 4);
+});
+
+test('an added stage goes below and its motor becomes the main motor', () => {
+  const cfg = fresh();
+  const n = stageCount(cfg);
+  const tube = addStage(cfg);
+  assert.equal(stageCount(cfg), n + 1);
+  assert.equal(findMotorMount(layoutRocket(cfg)).comp, tube);
 });

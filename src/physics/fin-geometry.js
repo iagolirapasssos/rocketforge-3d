@@ -44,5 +44,15 @@ export function analyzeFinGeometry(fins) {
   const mac = sumC > 0 ? sumC2 / sumC : (area / span);
   const xLeadMac = sumC > 0 ? sumXleC / sumC : cx - mac * 0.5;
   const xcpLocal = xLeadMac + 0.25 * mac;
-  return { pts, area, span, rootChord, mac, cx, cy, xcpLocal, maxX };
+  // Tip: the outline at (or near) the largest span.
+  const tipXs = [];
+  const yTip = span * 0.999;
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
+    if (y0 >= yTip) tipXs.push(x0);
+    else if ((y0 < yTip && y1 >= yTip) || (y1 < yTip && y0 >= yTip)) tipXs.push(x0 + ((yTip - y0) / (y1 - y0)) * (x1 - x0));
+  }
+  const tipLeadX = tipXs.length ? Math.min(...tipXs) : cx;
+  const tipChord = tipXs.length ? Math.max(...tipXs) - tipLeadX : 0;
+  return { pts, area, span, rootChord, mac, cx, cy, xcpLocal, maxX, tipLeadX, tipChord, xLeadMac };
 }

@@ -5,9 +5,9 @@ import { t } from '../../../i18n/index.js';
 import { analyzeFinGeometry } from '../../../physics/fin-geometry.js';
 import { finOutline } from '../../../core/shapes.js';
 import { drawModalFinEditor } from '../../fin-editor.js';
-import { bindInput, sliderHTML } from '../../form-controls.js';
+import { bindInput, sectionHTML, selectHTML, sliderHTML } from '../../form-controls.js';
 import { openModal } from '../../modals.js';
-import { bindLook, bindName, bindPosition, change, lookHTML, nameHTML, positionHTML, setTitle } from '../common.js';
+import { advancedHTML, bindAdvanced, bindLook, bindName, bindPosition, change, lookHTML, nameHTML, positionHTML, setTitle } from '../common.js';
 
 const MODES = ['trapezoidal', 'elliptical', 'freeform'];
 
@@ -21,7 +21,7 @@ export function renderFinSetPanel({ box, title, comp }) {
       ${MODES.map(m => `<button data-finmode="${m}" class="btn-ui h-8 text-[11px] ${m === mode ? 'active' : ''}">${t(`finmode.${m}`)}</button>`).join('')}
     </div>
     ${mode === 'freeform' ? `<button id="btn-open-fin-modal" class="btn-ui btn-primary w-full"><span class="ms ms-sm">open_in_full</span>${t('insp.openFinEditor')}</button>` : ''}
-    ${sliderHTML('in-fin-cnt', t('insp.finCount'), comp.count, 1, 8, 1, '')}
+    ${sliderHTML('in-fin-cnt', t('insp.finCount'), comp.count, 1, 12, 1, '')}
     ${sliderHTML('in-fin-rot', t('insp.rotation'), comp.rotationDeg || 0, 0, 360, 5, '°')}
     ${mode !== 'freeform' ? `
       ${sliderHTML('in-fin-root', t('insp.rootChord'), comp.rootChord, 1, 40, 0.1, 'cm')}
@@ -30,12 +30,25 @@ export function renderFinSetPanel({ box, title, comp }) {
       ${mode === 'trapezoidal' ? sliderHTML('in-fin-sweep', t('insp.sweep'), comp.sweep, -10, 30, 0.1, 'cm') : ''}
     ` : ''}
     ${sliderHTML('in-fin-thick', t('insp.thickness'), comp.thickness, 0.5, 10, 0.1, 'mm')}
+    ${selectHTML('in-fin-cross', t('insp.crossSection'), comp.crossSection || 'square', ['square', 'rounded', 'airfoil'].map(v => ({ v, l: t(`cross.${v}`) })))}
+    ${sliderHTML('in-fin-cant', t('insp.cant'), comp.cant || 0, -15, 15, 0.1, '°')}
+    ${sliderHTML('in-fin-fillet', t('insp.filletRadius'), comp.filletRadius || 0, 0, 3, 0.05, 'cm')}
+    ${sectionHTML(t('insp.finTab'))}
+    ${sliderHTML('in-fin-tabh', t('insp.tabHeight'), comp.tabHeight || 0, 0, 10, 0.05, 'cm')}
+    ${comp.tabHeight > 0 ? sliderHTML('in-fin-tabl', t('insp.tabLength'), comp.tabLength || 0, 0, 40, 0.1, 'cm') + sliderHTML('in-fin-tabo', t('insp.tabOffset'), comp.tabOffset || 0, -20, 40, 0.1, 'cm') : ''}
     ${positionHTML(comp)}
     <div class="text-[10px] font-mono text-slate-400 bg-space-950 border border-slate-800 rounded-lg px-2.5 py-1.5">
       ${t('insp.finArea')}: ${g.area.toFixed(1)} cm² · MAC: ${g.mac.toFixed(2)} cm · ${t('insp.span')}: ${g.span.toFixed(1)} cm
     </div>
-    ${lookHTML(comp)}`;
+    ${lookHTML(comp)}
+    ${advancedHTML(comp)}`;
   bindName(comp);
+  bindInput('in-fin-cross', comp, 'crossSection');
+  bindInput('in-fin-cant', comp, 'cant', '°');
+  bindInput('in-fin-fillet', comp, 'filletRadius', 'cm');
+  bindInput('in-fin-tabh', comp, 'tabHeight', 'cm', { rerender: true });
+  bindInput('in-fin-tabl', comp, 'tabLength', 'cm');
+  bindInput('in-fin-tabo', comp, 'tabOffset', 'cm');
   document.querySelectorAll('[data-finmode]').forEach(btn => btn.addEventListener('click', () => {
     const next = btn.dataset.finmode;
     change(() => {
@@ -54,4 +67,5 @@ export function renderFinSetPanel({ box, title, comp }) {
   bindInput('in-fin-thick', comp, 'thickness', 'mm');
   bindPosition(comp);
   bindLook(comp);
+  bindAdvanced(comp);
 }

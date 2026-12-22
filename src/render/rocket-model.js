@@ -2,10 +2,12 @@
  * Builds the 3D model of the rocket from state.config.
  * The rocket stands on its tail: y = 0 is the aft end, y = total length is the nose tip (meters).
  * Every mesh carries userData.compId so exporters can pick single components.
+ * Parts nest like in OpenRocket: body parts hold attached and internal parts, inner tubes and
+ * couplers hold more parts, and pod sets / boosters hold their own body stack, drawn once per pod.
  */
 import { state } from '../core/state.js';
-import { customExtent, customScaleCm, findMotorMount, findPressureVessel, getRecovery } from '../core/components.js';
-import { noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
+import { clusterOffsets, customExtent, customScaleCm, findMotorMount, findPressureVessel, getRecovery } from '../core/components.js';
+import { defaultShapeParameter, noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { analyzeFinGeometry } from '../physics/fin-geometry.js';
 import { gfx } from './context.js';
@@ -13,6 +15,7 @@ import { makePBRMaterial } from './materials.js';
 import { applyRenderLook } from './photo-mode.js';
 
 const M = 1 / 100; // cm -> m
+const DEG = Math.PI / 180;
 
 function disposeGroup(group) {
   while (group.children.length > 0) {
@@ -29,6 +32,12 @@ function tag(mesh, compId, extra = {}) {
   return mesh;
 }
 
+/** A hollow ring (tube wall) between radii ri and ro, from yBot to yTop. */
+function ringGeometry(ri, ro, yBot, yTop, seg = 28) {
+  const pts = [[ri, yBot], [ro, yBot], [ro, yTop], [ri, yTop], [ri, yBot]].map(([r, y]) => new THREE.Vector2(Math.max(0.0002, r), y));
+  return new THREE.LatheGeometry(pts, seg);
+}
+
 export function rebuildRocketMesh() {
   computeRocketPhysics();
   disposeGroup(gfx.rocketInnerGroup);
@@ -41,51 +50,10 @@ export function rebuildRocketMesh() {
   const Ltotal = a.totalLength * M;
   const yOf = (xCm) => Ltotal - xCm * M; // axial position from the tip -> world y
   const group = gfx.rocketInnerGroup;
+  const mountsByComp = new Map((a.mounts || []).map(m => [m.comp, m]));
+  const ctx = { yOf, cutaway, mountsByComp, cfg };
 
-  for (const it of layout.items) {
-    const c = it.comp;
-    const yFore = yOf(it.x0), yAft = yOf(it.x0 + it.length);
-    const r1 = it.foreD / 2 * M, r2 = it.aftD / 2 * M, L = it.length * M;
-
-    if (c.type === 'nosecone') {
-      const pts = [];
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32;
-        pts.push(new THREE.Vector2(Math.max(0.0005, noseRadiusAt(c.profile, t, r2, L)), yFore - t * L));
-      }
-      group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(pts, 40), makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * it.aftD, v: it.length })), c.id));
-    } else if (c.type === 'bodytube') {
-      if (c.style === 'refpet') {
-        // Coca-Cola 2 L returnable RefPET bottle profile (waist + ribs)
-        const R = r1, Lb = L, y0 = yAft;
-        const petPts = [
-          [0.94, 0], [1.00, 0.14], [0.99, 0.36], [0.88, 0.56], [0.96, 0.78], [1.00, 0.92], [1.00, 1],
-        ].map(([k, f]) => new THREE.Vector2(R * k, y0 + Lb * f));
-        const petMat = new THREE.MeshPhysicalMaterial({
-          color: new THREE.Color(c.color), roughness: 0.08, metalness: 0.04, clearcoat: 1.0,
-          transparent: true, opacity: cutaway ? 0.2 : 0.42, depthWrite: false, side: THREE.DoubleSide,
-        });
-        group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(petPts, 48), petMat), c.id));
-        // Red label band of the returnable bottle
-        const labelGeo = new THREE.CylinderGeometry(R * 0.975, R * 0.925, Lb * 0.23, 40, 1, true);
-        labelGeo.translate(0, y0 + Lb * 0.70, 0);
-        group.add(tag(new THREE.Mesh(labelGeo, new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, clearcoat: 0.7, side: THREE.DoubleSide })), c.id, { decoration: true }));
-      } else {
-        const geo = new THREE.CylinderGeometry(r1, r1, L, 40, 1, false);
-        geo.translate(0, yAft + L / 2, 0);
-        group.add(tag(new THREE.Mesh(geo, makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * it.foreD, v: it.length })), c.id));
-      }
-    } else if (c.type === 'transition') {
-      const pts = [];
-      for (let i = 0; i <= 16; i++) {
-        const t = i / 16;
-        pts.push(new THREE.Vector2(Math.max(0.0005, transitionRadiusAt(c.shape, t, r1, r2)), yFore - t * L));
-      }
-      group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(pts, 36), makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * Math.max(it.foreD, it.aftD), v: it.length })), c.id));
-    }
-
-    for (const ch of it.children) addChildMesh(ch, yOf, group, cutaway);
-  }
+  buildStack(layout.items, group, ctx);
 
   // Water / vinegar inside the pressure vessel
   gfx.waterMesh = null;
@@ -104,21 +72,14 @@ export function rebuildRocketMesh() {
     }
   }
 
-  // Motor (visible in X-ray) and nozzle
+  // Nozzle and exhaust at the tail of the main motor
   const mount = findMotorMount(layout);
   const yTail = yOf(layout.totalLength);
   let mRad;
   if (isLiquid) {
     mRad = Math.max(0.008, (cfg.pet.nozzleMm / 1000) / 2);
   } else {
-    const motor = a.motor;
-    mRad = Math.min(a.R * M * 0.8, motor.diameter / 2 * M);
-    const aft = mount.x0 + mount.length + (cfg.motor.overhang || 0);
-    const motorGeo = new THREE.CylinderGeometry(mRad, mRad, motor.length * M, 24);
-    motorGeo.translate(0, yOf(aft) + motor.length * M / 2, 0);
-    const motorMesh = new THREE.Mesh(motorGeo, new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6, transparent: !cutaway, opacity: cutaway ? 1 : 0 }));
-    motorMesh.visible = cutaway;
-    group.add(tag(motorMesh, 'motor', { noExport: true }));
+    mRad = Math.min(a.R * M * 0.8, (a.motor?.diameter || mount.diameter * 0.6) / 2 * M);
   }
   const nozMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(mRad * 0.85, mRad * 1.05, 0.022, 24),
@@ -142,9 +103,12 @@ export function rebuildRocketMesh() {
   gfx.parachuteMesh = new THREE.Group();
   gfx.parachuteMesh.userData = { noExport: true };
   if (chute) {
-    const cRad = Math.max(0.15, (chute.diameter / 100) / 2);
+    const size = chute.type === 'streamer' ? Math.max(chute.stripLength, chute.stripWidth) / 2 : chute.diameter;
+    const cRad = Math.max(0.15, (size / 100) / 2);
     const canopy = new THREE.Mesh(
-      new THREE.SphereGeometry(cRad, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+      chute.type === 'streamer'
+        ? new THREE.PlaneGeometry((chute.stripWidth || 5) * M * 2, Math.max(0.3, chute.stripLength * M))
+        : new THREE.SphereGeometry(cRad, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
       new THREE.MeshStandardMaterial({ color: new THREE.Color(chute.color), side: THREE.DoubleSide, roughness: 0.7 }),
     );
     canopy.position.y = Ltotal + cRad * 1.4;
@@ -176,82 +140,264 @@ export function rebuildRocketMesh() {
   highlightSelection();
 }
 
-/** Builds the mesh(es) of a child component (fins, lugs, masses, parachutes, imported parts). */
-function addChildMesh(ch, yOf, group, cutaway) {
+/** Draws a stack of body parts (the rocket, or one pod) and everything attached to them. */
+function buildStack(items, group, ctx) {
+  for (const it of items) {
+    buildBody(it, group, ctx);
+    buildChildren(it.children, group, ctx);
+  }
+}
+
+function buildBody(it, group, ctx) {
+  const { yOf, cutaway } = ctx;
+  const c = it.comp;
+  const yFore = yOf(it.x0), yAft = yOf(it.x0 + it.length);
+  const r1 = it.foreD / 2 * M, r2 = it.aftD / 2 * M, L = it.length * M;
+  if (L <= 0 || Math.max(r1, r2) <= 0) return;
+
+  if (c.type === 'nosecone') {
+    const p = c.shapeParameter ?? defaultShapeParameter(c.profile);
+    const R = Math.max(r1, r2);
+    const pts = [];
+    for (let i = 0; i <= 32; i++) {
+      const t = i / 32;
+      const r = c.flipped ? noseRadiusAt(c.profile, 1 - t, R, L, p) : noseRadiusAt(c.profile, t, R, L, p);
+      pts.push(new THREE.Vector2(Math.max(0.0005, r), yFore - t * L));
+    }
+    group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(pts, 40), makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * R * 2 / M, v: it.length })), c.id));
+  } else if (c.type === 'bodytube') {
+    if (c.style === 'refpet') {
+      // Coca-Cola 2 L returnable RefPET bottle profile (waist + ribs)
+      const R = r1, Lb = L, y0 = yAft;
+      const petPts = [
+        [0.94, 0], [1.00, 0.14], [0.99, 0.36], [0.88, 0.56], [0.96, 0.78], [1.00, 0.92], [1.00, 1],
+      ].map(([k, f]) => new THREE.Vector2(R * k, y0 + Lb * f));
+      const petMat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(c.color), roughness: 0.08, metalness: 0.04, clearcoat: 1.0,
+        transparent: true, opacity: cutaway ? 0.2 : 0.42, depthWrite: false, side: THREE.DoubleSide,
+      });
+      group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(petPts, 48), petMat), c.id));
+      // Red label band of the returnable bottle
+      const labelGeo = new THREE.CylinderGeometry(R * 0.975, R * 0.925, Lb * 0.23, 40, 1, true);
+      labelGeo.translate(0, y0 + Lb * 0.70, 0);
+      group.add(tag(new THREE.Mesh(labelGeo, new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, clearcoat: 0.7, side: THREE.DoubleSide })), c.id, { decoration: true }));
+    } else {
+      const geo = new THREE.CylinderGeometry(r1, r1, L, 40, 1, false);
+      geo.translate(0, yAft + L / 2, 0);
+      group.add(tag(new THREE.Mesh(geo, makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * it.foreD, v: it.length })), c.id));
+    }
+  } else if (c.type === 'transition') {
+    const p = c.shapeParameter ?? defaultShapeParameter(c.shape);
+    const pts = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      pts.push(new THREE.Vector2(Math.max(0.0005, transitionRadiusAt(c.shape, t, r1, r2, p)), yFore - t * L));
+    }
+    group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(pts, 36), makePBRMaterial(c.id, c.material, c.color, c.texture, cutaway, { u: Math.PI * Math.max(it.foreD, it.aftD), v: it.length })), c.id));
+  }
+  drawMotor(c, it.x0, it.length, it.aftD / 2, [[0, 0]], group, ctx);
+}
+
+/** Motor case inside a mount (visible in X-ray), once per cluster tube. */
+function drawMotor(comp, x0, length, mountR, offsets, group, ctx) {
+  const m = ctx.mountsByComp.get(comp);
+  if (!m?.data) return;
+  const mo = m.data;
+  const r = Math.min(mountR, mo.diameter / 2) * M;
+  const aft = x0 + length + (m.motor.overhang || 0);
+  for (const [dx, dz] of offsets) {
+    const geo = new THREE.CylinderGeometry(r, r, mo.length * M, 20);
+    geo.translate(dx * M, ctx.yOf(aft) + mo.length * M / 2, dz * M);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.6 }));
+    mesh.visible = ctx.cutaway;
+    group.add(tag(mesh, 'motor', { noExport: true, internal: true }));
+  }
+}
+
+function buildChildren(entries, group, ctx) {
+  for (const ch of entries) {
+    addChildMesh(ch, group, ctx);
+    if (ch.comp.type === 'podset') buildPods(ch, group, ctx);
+    else if (ch.children?.length) {
+      if (ch.comp.type === 'innertube') {
+        // Parts inside a clustered tube repeat in every tube.
+        for (const [dx, dz] of clusterOffsets(ch.comp)) {
+          const g = new THREE.Group();
+          g.position.set(dx * M, 0, dz * M);
+          buildChildren(ch.children, g, ctx);
+          group.add(g);
+        }
+      } else {
+        buildChildren(ch.children, group, ctx);
+      }
+    }
+  }
+}
+
+/** A pod set or booster: its own stack, drawn once per pod around the body. */
+function buildPods(entry, group, ctx) {
+  const k = entry.comp;
+  const n = Math.max(1, k.count || 1);
+  for (let i = 0; i < n; i++) {
+    const holder = new THREE.Group();
+    holder.rotation.y = -((k.angleDeg || 0) * DEG + (i * Math.PI * 2) / n);
+    const pod = new THREE.Group();
+    pod.position.x = (entry.radial || 0) * M;
+    buildStack(entry.pods.items, pod, ctx);
+    holder.add(pod);
+    group.add(holder);
+  }
+}
+
+/** Builds the mesh(es) of a child component (fins, tubes, lugs, buttons, internal parts, imported parts). */
+function addChildMesh(ch, group, ctx) {
+  const { yOf, cutaway } = ctx;
   const k = ch.comp;
   const parentR = ch.parentR * M;
   const yTop = yOf(ch.x0), yBot = yOf(ch.x0 + ch.length);
+  const yMid = (yTop + yBot) / 2;
+  const internal = (mesh, extra = {}) => { mesh.visible = cutaway; group.add(tag(mesh, k.id, { internal: true, ...extra })); };
 
-  if (k.type === 'finset') {
-    const geom = analyzeFinGeometry(k);
-    const thick = Math.max(0.001, k.thickness / 1000);
-    const rootLenM = geom.rootChord * M;
-    const shape = new THREE.Shape();
-    geom.pts.forEach((pt, idx) => {
-      const sx = pt[1] * M;
-      const sy = rootLenM - pt[0] * M;
-      if (idx === 0) shape.moveTo(sx, sy); else shape.lineTo(sx, sy);
-    });
-    shape.closePath();
-    const fGeo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.2, bevelSize: thick * 0.2, bevelSegments: 2 });
-    fGeo.translate(0, 0, -thick / 2);
-    const fMat = makePBRMaterial(k.id, k.material, k.color, k.texture || 'auto', false, { perMeter: true });
-    const rotOffset = ((k.rotationDeg || 0) * Math.PI) / 180;
-    const yRootTrailing = yOf(ch.x0 + geom.rootChord);
-    for (let i = 0; i < k.count; i++) {
+  switch (k.type) {
+    case 'finset': {
+      const geom = analyzeFinGeometry(k);
+      const thick = Math.max(0.001, (k.thickness ?? 3) / 1000);
+      const rootLenM = geom.rootChord * M;
+      const shape = new THREE.Shape();
+      geom.pts.forEach((pt, idx) => {
+        const sx = pt[1] * M;
+        const sy = rootLenM / 2 - pt[0] * M;
+        if (idx === 0) shape.moveTo(sx, sy); else shape.lineTo(sx, sy);
+      });
+      shape.closePath();
+      const fGeo = new THREE.ExtrudeGeometry(shape, { depth: thick, bevelEnabled: true, bevelThickness: thick * 0.2, bevelSize: thick * 0.2, bevelSegments: 2 });
+      fGeo.translate(0, 0, -thick / 2);
+      const fMat = makePBRMaterial(k.id, k.material, k.color, k.texture || 'auto', false, { perMeter: true });
+      const rotOffset = ((k.rotationDeg ?? k.angleDeg ?? 0) * Math.PI) / 180;
+      const yRootMid = yOf(ch.x0 + geom.rootChord / 2);
+      for (let i = 0; i < k.count; i++) {
+        const holder = new THREE.Group();
+        const mesh = new THREE.Mesh(fGeo, fMat);
+        mesh.position.set(parentR * 0.96, yRootMid, 0);
+        mesh.rotation.x = (k.cant || 0) * DEG;
+        tag(mesh, k.id, { finIndex: i, sharedGeometry: i > 0 });
+        holder.add(mesh);
+        holder.rotation.y = rotOffset + (i / k.count) * Math.PI * 2;
+        group.add(holder);
+      }
+      break;
+    }
+    case 'tubefinset': {
+      const ro = (ch.outerR ?? (k.outerDiameter || 2.5) / 2) * M;
+      const ri = Math.max(0, ro - (k.thickness ?? 0.8) / 10 * M);
+      const mat = makePBRMaterial(k.id, k.material || 'kraft', k.color, k.texture || 'auto', false, { u: Math.PI * ro * 2 / M, v: ch.length });
+      mat.side = THREE.DoubleSide;
+      const n = k.count || 6;
+      for (let i = 0; i < n; i++) {
+        const ang = ((k.angleDeg || 0) * DEG) + (i / n) * Math.PI * 2;
+        const geo = ringGeometry(ri, ro, yBot, yTop, 24);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set(Math.cos(ang) * (parentR + ro), 0, -Math.sin(ang) * (parentR + ro));
+        group.add(tag(mesh, k.id));
+      }
+      break;
+    }
+    case 'launchlug': {
+      const r = Math.max(0.002, (k.diameter || 0.6) / 2 * M);
+      const n = Math.max(1, k.count || 1);
+      const ang = ((k.angleDeg || 0) * Math.PI) / 180;
+      for (let i = 0; i < n; i++) {
+        const geo = new THREE.CylinderGeometry(r, r, ch.length * M, 12, 1, true);
+        const lug = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#94a3b8'), metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
+        lug.position.set(Math.cos(ang) * (parentR + r), yMid - i * (k.separation || 0) * M, -Math.sin(ang) * (parentR + r));
+        group.add(tag(lug, k.id));
+      }
+      break;
+    }
+    case 'railbutton': {
+      const n = Math.max(1, k.count || 1);
+      const ang = ((k.angleDeg || 0) * Math.PI) / 180;
+      const ro = (k.outerDiameter || 1) / 2 * M, ri = (k.innerDiameter || 0.8) / 2 * M;
+      const h = (k.height || 1) * M, fh = (k.flangeHeight || 0.2) * M, bh = (k.baseHeight || 0.2) * M;
+      const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#1e293b'), roughness: 0.5 });
+      for (let i = 0; i < n; i++) {
+        const b = new THREE.Group();
+        const parts = [[ro, bh, bh / 2], [ri, Math.max(0.0005, h - bh - fh), bh + (h - bh - fh) / 2], [ro, fh, h - fh / 2]];
+        for (const [r, hh, at] of parts) {
+          const geo = new THREE.CylinderGeometry(r, r, hh, 16);
+          geo.rotateZ(Math.PI / 2);
+          geo.translate(at, 0, 0);
+          b.add(tag(new THREE.Mesh(geo, mat), k.id));
+        }
+        b.position.set(Math.cos(ang) * parentR, yMid - i * (k.separation || 0) * M, -Math.sin(ang) * parentR);
+        b.rotation.y = ang;
+        group.add(b);
+      }
+      break;
+    }
+    case 'innertube': {
+      const ro = (ch.outerR ?? k.diameter / 2) * M, ri = (ch.innerR ?? 0) * M;
+      const offsets = clusterOffsets(k);
+      for (const [dx, dz] of offsets) {
+        const tube = new THREE.Mesh(ringGeometry(ri, ro, yBot, yTop, 24), new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#d6b98c'), roughness: 0.8, side: THREE.DoubleSide }));
+        tube.position.set(dx * M, 0, dz * M);
+        internal(tube);
+      }
+      drawMotor(k, ch.x0, ch.length, ch.outerR ?? k.diameter / 2, offsets, group, ctx);
+      break;
+    }
+    case 'tubecoupler':
+    case 'centeringring':
+    case 'bulkhead':
+    case 'engineblock': {
+      const ro = (ch.outerR ?? (k.diameter || 1) / 2) * M, ri = (ch.innerR ?? 0) * M;
+      const n = Math.max(1, k.count || 1);
+      for (let i = 0; i < n; i++) {
+        const dy = i * (k.separation || 0) * M;
+        const mesh = new THREE.Mesh(ringGeometry(ri, ro, Math.min(yTop, yBot) - dy, Math.max(yTop, yBot) - dy + 0.0005, 28),
+          new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#c08b5c'), roughness: 0.75, side: THREE.DoubleSide }));
+        internal(mesh);
+      }
+      break;
+    }
+    case 'mass':
+    case 'shockcord':
+    case 'parachute':
+    case 'streamer': {
+      if ((k.type === 'parachute' || k.type === 'streamer') && k.enabled === false) break;
+      // Internal parts: drawn as translucent blocks, visible in X-ray mode.
+      const r = k.packedDiameter > 0 ? Math.min(parentR, k.packedDiameter / 2 * M) : parentR * 0.7;
+      const geo = new THREE.CylinderGeometry(r, r, Math.max(0.005, ch.length * M), 20);
+      geo.translate(0, yMid, 0);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#14b8a6'), transparent: true, opacity: 0.55, roughness: 0.7 }));
+      internal(mesh, { noExport: true });
+      break;
+    }
+    case 'custom': {
+      const asset = state.assets[k.assetId];
+      let mesh;
+      const mat = makePBRMaterial(k.id, k.material || 'pla', k.color || '#a855f7', 'plain');
+      if (asset?.geometry) {
+        mesh = new THREE.Mesh(asset.geometry, mat);
+        mesh.userData.sharedGeometry = true;
+        const s = customScaleCm(k, asset) * M;
+        mesh.scale.set(s, s, s);
+      } else {
+        // Placeholder until the 3D file is loaded again.
+        mesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: 0xa855f7, wireframe: true }));
+      }
+      mesh.rotation.set((k.rotX || 0) * DEG, (k.rotY || 0) * DEG, (k.rotZ || 0) * DEG);
+      // Surface parts sit on the body: their inner face touches the tube.
+      const halfRadial = asset?.size ? customExtent(k, asset)[0] / 2 * M : 0.01;
+      const radial = k.radial === 'axis' ? (k.radialOffset || 0) * M : parentR + halfRadial + (k.radialOffset || 0) * M;
+      mesh.position.set(radial, yMid, 0);
       const holder = new THREE.Group();
-      const mesh = new THREE.Mesh(fGeo, fMat);
-      mesh.position.set(parentR * 0.96, yRootTrailing, 0);
-      tag(mesh, k.id, { finIndex: i, sharedGeometry: i > 0 });
-      holder.add(mesh);
-      holder.rotation.y = rotOffset + (i / k.count) * Math.PI * 2;
+      holder.rotation.y = (k.angleDeg || 0) * DEG;
+      holder.add(tag(mesh, k.id));
       group.add(holder);
+      break;
     }
-  } else if (k.type === 'launchlug') {
-    const r = Math.max(0.002, k.diameter / 2 * M);
-    const geo = new THREE.CylinderGeometry(r, r, ch.length * M, 12, 1, true);
-    const lug = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#94a3b8'), metalness: 0.6, roughness: 0.4, side: THREE.DoubleSide }));
-    const ang = ((k.angleDeg || 0) * Math.PI) / 180;
-    lug.position.set(Math.cos(ang) * (parentR + r), (yTop + yBot) / 2, Math.sin(ang) * (parentR + r));
-    group.add(tag(lug, k.id));
-  } else if (k.type === 'innertube') {
-    const r = k.diameter / 2 * M;
-    const geo = new THREE.CylinderGeometry(r, r, ch.length * M, 24, 1, true);
-    geo.translate(0, (yTop + yBot) / 2, 0);
-    const tube = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#d6b98c'), roughness: 0.8, side: THREE.DoubleSide }));
-    tube.visible = cutaway;
-    group.add(tag(tube, k.id, { internal: true }));
-  } else if (k.type === 'mass' || (k.type === 'parachute' && k.enabled !== false)) {
-    // Internal parts: drawn as translucent blocks, visible in X-ray mode.
-    const r = parentR * 0.7;
-    const geo = new THREE.CylinderGeometry(r, r, Math.max(0.005, ch.length * M), 20);
-    geo.translate(0, (yTop + yBot) / 2, 0);
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color || '#14b8a6'), transparent: true, opacity: 0.55, roughness: 0.7 }));
-    mesh.visible = cutaway;
-    group.add(tag(mesh, k.id, { internal: true, noExport: true }));
-  } else if (k.type === 'custom') {
-    const asset = state.assets[k.assetId];
-    let mesh;
-    const mat = makePBRMaterial(k.id, k.material || 'pla', k.color || '#a855f7', 'plain');
-    if (asset?.geometry) {
-      mesh = new THREE.Mesh(asset.geometry, mat);
-      mesh.userData.sharedGeometry = true;
-      const s = customScaleCm(k, asset) * M;
-      mesh.scale.set(s, s, s);
-    } else {
-      // Placeholder until the 3D file is loaded again.
-      mesh = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02), new THREE.MeshStandardMaterial({ color: 0xa855f7, wireframe: true }));
-    }
-    const deg = Math.PI / 180;
-    mesh.rotation.set((k.rotX || 0) * deg, (k.rotY || 0) * deg, (k.rotZ || 0) * deg);
-    // Surface parts sit on the body: their inner face touches the tube.
-    const halfRadial = asset?.size ? customExtent(k, asset)[0] / 2 * M : 0.01;
-    const radial = k.radial === 'axis' ? (k.radialOffset || 0) * M : parentR + halfRadial + (k.radialOffset || 0) * M;
-    mesh.position.set(radial, (yTop + yBot) / 2, 0);
-    const holder = new THREE.Group();
-    holder.rotation.y = (k.angleDeg || 0) * deg;
-    holder.add(tag(mesh, k.id));
-    group.add(holder);
+    default:
   }
 }
 

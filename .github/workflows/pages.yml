@@ -24,6 +24,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Download OpenRocket's example rockets (for the compatibility tests)
+        run: |
+          git init -q .cache/openrocket
+          git -C .cache/openrocket remote add origin https://github.com/openrocket/openrocket.git
+          git -C .cache/openrocket sparse-checkout set core/src/main/resources/datafiles/examples
+          git -C .cache/openrocket fetch -q --depth 1 --filter=blob:none origin "$OPENROCKET_COMMIT"
+          git -C .cache/openrocket checkout -q FETCH_HEAD
+          cp -r .cache/openrocket/core/src/main/resources/datafiles/examples .cache/openrocket-examples
+          ls .cache/openrocket-examples
+        env:
+          OPENROCKET_COMMIT: e91a3a29f004c9a56726038ccfac1aec56df2885
       - name: Tests (physics, components, motors, OpenRocket, languages, PWA and version)
         run: npm test
       - name: Module imports and exports

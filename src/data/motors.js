@@ -118,3 +118,66 @@ export function addCustomMotors(motors) {
 export function getCustomMotors() {
   return customMotors;
 }
+
+/** Attribute map of one XML start tag (small helper so RockSim files parse without a DOM). */
+function xmlAttrs(tag) {
+  const out = {};
+  for (const m of tag.matchAll(/([\w-]+)\s*=\s*"([^"]*)"/g)) out[m[1].toLowerCase()] = m[2];
+  return out;
+}
+
+/**
+ * Parses a RockSim .rse motor file (the format OpenRocket stores inside .ork files).
+ * Units in the file: mm, g, s, N.
+ */
+export function parseRseFile(text, fileName = 'custom.rse') {
+  const motors = [];
+  for (const block of String(text).matchAll(/<engine(\s[^>]*)>([\s\S]*?)<\/engine>/gi)) {
+    const a = xmlAttrs(block[1]);
+    const curve = [];
+    for (const p of block[2].matchAll(/<eng-data\b([^>]*)\/?>/gi)) {
+      const d = xmlAttrs(p[1]);
+      const t = parseFloat(d.t), f = parseFloat(d.f);
+      if (Number.isFinite(t) && Number.isFinite(f)) curve.push([t, f]);
+    }
+    if (curve.length < 2) continue;
+    if (curve[0][0] > 0) curve.unshift([0, 0]);
+    if (curve[curve.length - 1][1] !== 0) curve.push([curve[curve.length - 1][0] + 0.01, 0]);
+    let impulse = 0;
+    for (let k = 1; k < curve.length; k++) impulse += (curve[k][0] - curve[k - 1][0]) * (curve[k][1] + curve[k - 1][1]) / 2;
+    const burnTime = curve[curve.length - 1][0];
+    const mfr = a.mfg || 'Custom';
+    const name = a.code || 'Motor';
+    motors.push({
+      id: `Custom ${mfr} ${name}`,
+      manufacturer: mfr, mfr, name, designation: name,
+      impulseClass: impulseClassOf(impulse), type: a.type || 'custom',
+      diameter: parseFloat(a.dia) / 10, length: parseFloat(a.len) / 10,
+      totalMass: parseFloat(a.initwt), propMass: parseFloat(a.propwt),
+      delays: String(a.delays || '').replace(/-/g, ','),
+      burnTime, totalImpulse: +impulse.toFixed(3), avgThrust: +(impulse / Math.max(0.01, burnTime)).toFixed(3),
+      maxThrust: Math.max(...curve.map(c => c[1])), propellant: '', curve, source: fileName,
+    });
+  }
+  return motors;
+}
+
+/**
+ * Registers the motors embedded in an OpenRocket file (thrustcurves/<digest>.rse|.eng) and
+ * returns them by digest. Ids are stable ("ORK <maker> <name> <digest start>"), so a saved
+ * design finds its motors again when it is reopened.
+ */
+export function registerEmbeddedMotors(files = {}) {
+  const byDigest = {};
+  for (const [path, data] of Object.entries(files)) {
+    const m = path.match(/thrustcurves\/([0-9a-f]+)\.(rse|eng)$/i);
+    if (!m || typeof data !== 'string') continue;
+    const list = m[2].toLowerCase() === 'rse' ? parseRseFile(data, path) : parseEngFile(data, path);
+    if (!list[0]) continue;
+    list[0].id = `ORK ${list[0].mfr} ${list[0].name} ${m[1].slice(0, 6)}`;
+    list[0].digest = m[1];
+    byDigest[m[1]] = list[0];
+  }
+  addCustomMotors(Object.values(byDigest));
+  return byDigest;
+}

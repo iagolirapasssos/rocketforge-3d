@@ -21,12 +21,14 @@ export const PRESETS = {
         material: 'glossy',
         color: '#dc2626',
         texture: 'auto',
-        ballast: 105
+        ballast: 105,
+        children: []
       },
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: '', nameKey: 'part.petBottle',
+        name: '',
+        nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 1.1,
@@ -38,7 +40,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 11,
@@ -47,17 +50,12 @@ export const PRESETS = {
             sweep: 5.2,
             thickness: 1.8,
             positionRef: 'bottom',
-            offset: 1.5,
+            offset: -1.5,
             rotationDeg: 0,
             material: 'carbon',
             color: '#0f172a',
             texture: 'carbon',
-            points: [
-              [0, 0],
-              [5.2, 8.2],
-              [9.7, 8.2],
-              [11, 0]
-            ]
+            points: [[0, 0], [5.2, 8.2], [9.7, 8.2], [11, 0]]
           },
           {
             id: 'launchlug-2',
@@ -66,7 +64,7 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 13.25,
+            offset: -13.25,
             angleDeg: 0,
             color: '#94a3b8'
           },
@@ -89,7 +87,8 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: '', nameKey: 'part.bottleNeck',
+        name: '',
+        nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 9.6,
@@ -98,7 +97,8 @@ export const PRESETS = {
         wallThickness: 1,
         material: 'glossy',
         color: '#b91c1c',
-        texture: 'auto'
+        texture: 'auto',
+        children: []
       }
     ],
     motor: {
@@ -121,7 +121,15 @@ export const PRESETS = {
       windSpeed: 0,
       rodLength: 1.2,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   },
   coca_water: {
     name: '',
@@ -141,12 +149,14 @@ export const PRESETS = {
         material: 'glossy',
         color: '#ef4444',
         texture: 'auto',
-        ballast: 105
+        ballast: 105,
+        children: []
       },
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: '', nameKey: 'part.petBottle',
+        name: '',
+        nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 1.1,
@@ -158,7 +168,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 11,
@@ -167,17 +178,12 @@ export const PRESETS = {
             sweep: 5,
             thickness: 1.6,
             positionRef: 'bottom',
-            offset: 1.5,
+            offset: -1.5,
             rotationDeg: 0,
             material: 'carbon',
             color: '#1e293b',
             texture: 'carbon',
-            points: [
-              [0, 0],
-              [5, 8.2],
-              [9.5, 8.2],
-              [11, 0]
-            ]
+            points: [[0, 0], [5, 8.2], [9.5, 8.2], [11, 0]]
           },
           {
             id: 'launchlug-2',
@@ -186,7 +192,7 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 13.25,
+            offset: -13.25,
             angleDeg: 0,
             color: '#94a3b8'
           },
@@ -209,7 +215,8 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: '', nameKey: 'part.bottleNeck',
+        name: '',
+        nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 9.6,
@@ -218,7 +225,8 @@ export const PRESETS = {
         wallThickness: 1,
         material: 'glossy',
         color: '#dc2626',
-        texture: 'auto'
+        texture: 'auto',
+        children: []
       }
     ],
     motor: {
@@ -241,7 +249,15 @@ export const PRESETS = {
       windSpeed: 0,
       rodLength: 1.2,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   },
   pet_600: {
     name: '',
@@ -261,7 +277,8 @@ export const PRESETS = {
         material: 'glossy',
         color: '#f97316',
         texture: 'auto',
-        ballast: 270
+        ballast: 270,
+        children: []
       },
       {
         id: 'bodytube-5',
@@ -278,7 +295,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 14,
@@ -287,17 +305,12 @@ export const PRESETS = {
             sweep: 7.5,
             thickness: 1.8,
             positionRef: 'bottom',
-            offset: 1,
+            offset: -1,
             rotationDeg: 0,
             material: 'carbon',
             color: '#0f172a',
             texture: 'carbon',
-            points: [
-              [0, 0],
-              [7.5, 9.5],
-              [12.5, 9.5],
-              [14, 0]
-            ]
+            points: [[0, 0], [7.5, 9.5], [12.5, 9.5], [14, 0]]
           },
           {
             id: 'launchlug-2',
@@ -306,7 +319,7 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 47.9,
+            offset: -47.9,
             angleDeg: 0,
             color: '#94a3b8'
           },
@@ -329,7 +342,8 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: '', nameKey: 'part.bottleNeck',
+        name: '',
+        nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 6,
         foreDiameter: 8.8,
@@ -338,7 +352,8 @@ export const PRESETS = {
         wallThickness: 1,
         material: 'carbon',
         color: '#334155',
-        texture: 'auto'
+        texture: 'auto',
+        children: []
       }
     ],
     motor: {
@@ -361,7 +376,15 @@ export const PRESETS = {
       windSpeed: 0,
       rodLength: 1.5,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   },
   mobfog: {
     name: '',
@@ -381,12 +404,14 @@ export const PRESETS = {
         material: 'glossy',
         color: '#22c55e',
         texture: 'auto',
-        ballast: 70
+        ballast: 70,
+        children: []
       },
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: '', nameKey: 'part.petBottle',
+        name: '',
+        nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 0.6,
@@ -398,7 +423,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'freeform',
             count: 4,
             rootChord: 11,
@@ -407,17 +433,12 @@ export const PRESETS = {
             sweep: 4.5,
             thickness: 2.5,
             positionRef: 'bottom',
-            offset: 2,
+            offset: -2,
             rotationDeg: 0,
             material: 'pvc',
             color: '#15803d',
             texture: 'auto',
-            points: [
-              [0, 0],
-              [4.5, 8.5],
-              [9, 8.5],
-              [11, 0]
-            ]
+            points: [[0, 0], [4.5, 8.5], [9, 8.5], [11, 0]]
           },
           {
             id: 'launchlug-2',
@@ -426,7 +447,7 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 13.25,
+            offset: -13.25,
             angleDeg: 0,
             color: '#94a3b8'
           },
@@ -449,7 +470,8 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: '', nameKey: 'part.bottleNeck',
+        name: '',
+        nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5,
         foreDiameter: 9.6,
@@ -458,7 +480,8 @@ export const PRESETS = {
         wallThickness: 1,
         material: 'glossy',
         color: '#16a34a',
-        texture: 'auto'
+        texture: 'auto',
+        children: []
       }
     ],
     motor: {
@@ -481,7 +504,15 @@ export const PRESETS = {
       windSpeed: 1,
       rodLength: 0.9,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   },
   intermediario: {
     name: '',
@@ -501,7 +532,8 @@ export const PRESETS = {
         material: 'glossy',
         color: '#0ea5e9',
         texture: 'auto',
-        ballast: 15
+        ballast: 15,
+        children: []
       },
       {
         id: 'bodytube-6',
@@ -518,7 +550,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 4,
             rootChord: 7.5,
@@ -527,17 +560,12 @@ export const PRESETS = {
             sweep: 3.2,
             thickness: 2.2,
             positionRef: 'bottom',
-            offset: 0.8,
+            offset: -0.8,
             rotationDeg: 0,
             material: 'carbon',
             color: '#0284c7',
             texture: 'carbon',
-            points: [
-              [0, 0],
-              [3.2, 5.8],
-              [6.4, 5.8],
-              [7.5, 0]
-            ]
+            points: [[0, 0], [3.2, 5.8], [6.4, 5.8], [7.5, 0]]
           },
           {
             id: 'launchlug-2',
@@ -546,14 +574,15 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 16.4,
+            offset: -16.4,
             angleDeg: 0,
             color: '#94a3b8'
           },
           {
             id: 'mass-3',
             type: 'mass',
-            name: '', nameKey: 'part.payload',
+            name: '',
+            nameKey: 'part.payload',
             kind: 'payload',
             mass: 12,
             length: 3,
@@ -598,7 +627,15 @@ export const PRESETS = {
       windSpeed: 2,
       rodLength: 1.2,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   },
   potencia: {
     name: '',
@@ -618,7 +655,8 @@ export const PRESETS = {
         material: 'carbon',
         color: '#1e293b',
         texture: 'carbon',
-        ballast: 55
+        ballast: 55,
+        children: []
       },
       {
         id: 'bodytube-6',
@@ -635,7 +673,8 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: '', nameKey: 'part.fins',
+            name: '',
+            nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 13,
@@ -644,17 +683,12 @@ export const PRESETS = {
             sweep: 6,
             thickness: 3,
             positionRef: 'bottom',
-            offset: 1,
+            offset: -1,
             rotationDeg: 0,
             material: 'carbon',
             color: '#f97316',
             texture: 'carbon',
-            points: [
-              [0, 0],
-              [6, 8.5],
-              [11, 8.5],
-              [13, 0]
-            ]
+            points: [[0, 0], [6, 8.5], [11, 8.5], [13, 0]]
           },
           {
             id: 'launchlug-2',
@@ -663,14 +697,15 @@ export const PRESETS = {
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
-            offset: 32.6,
+            offset: -32.6,
             angleDeg: 0,
             color: '#94a3b8'
           },
           {
             id: 'mass-3',
             type: 'mass',
-            name: '', nameKey: 'part.payload',
+            name: '',
+            nameKey: 'part.payload',
             kind: 'payload',
             mass: 45,
             length: 3,
@@ -697,7 +732,8 @@ export const PRESETS = {
       {
         id: 'transition-7',
         type: 'transition',
-        name: '', nameKey: 'part.boattail',
+        name: '',
+        nameKey: 'part.boattail',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 5.6,
@@ -706,7 +742,8 @@ export const PRESETS = {
         wallThickness: 1,
         material: 'aluminum',
         color: '#f97316',
-        texture: 'auto'
+        texture: 'auto',
+        children: []
       }
     ],
     motor: {
@@ -729,7 +766,15 @@ export const PRESETS = {
       windSpeed: 3,
       rodLength: 2,
       vacuum: false
-    }
+    },
+    formatVersion: 3,
+    stages: [
+      {
+        name: '',
+        separationEvent: 'ejection',
+        separationDelay: 0
+      }
+    ]
   }
 };
 

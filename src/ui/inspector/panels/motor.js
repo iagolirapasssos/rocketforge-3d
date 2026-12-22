@@ -2,7 +2,7 @@
  * Inspector panel: propulsion. Solid motors come from the catalogue (motor picker);
  * water and vinegar + baking soda rockets use the PET bottle settings.
  */
-import { findMotorMount } from '../../../core/components.js';
+import { findMotorMount, walkComponents } from '../../../core/components.js';
 import { state } from '../../../core/state.js';
 import { getMotor, motorDelays } from '../../../data/motors.js';
 import { t } from '../../../i18n/index.js';
@@ -47,7 +47,8 @@ export function renderMotorPanel({ box, title }) {
       </div>
       ${selectHTML('in-motor-delay', t('motor.delay'), String(cfg.motor.delay ?? delays[0] ?? 'P'), [...delays.filter(d => d !== 'P'), 'P'].map(d => ({ v: String(d), l: d === 'P' ? t('motor.plugged') : `${d} s` })))}
       ${sliderHTML('in-motor-overhang', t('motor.overhang'), cfg.motor.overhang || 0, -5, 10, 0.1, 'cm')}
-      <label class="btn-ui w-full h-8 cursor-pointer"><span class="ms ms-sm">upload_file</span>${t('motor.importEng')}<input id="in-motor-eng" type="file" accept=".eng,.txt" class="hidden" /></label>`;
+      <label class="btn-ui w-full h-8 cursor-pointer"><span class="ms ms-sm">upload_file</span>${t('motor.importEng')}<input id="in-motor-eng" type="file" accept=".eng,.txt" class="hidden" /></label>
+      ${otherMountsHTML(cfg, mount)}`;
   } else if (mode === 'pet') {
     body = `
       ${sliderHTML('in-pet-vol', t('pet.volume'), pet.volumeL, 0.3, 20.0, 0.01, 'L')}
@@ -88,11 +89,12 @@ export function renderMotorPanel({ box, title }) {
   bindInput('in-prop-mode', cfg, 'propulsionMode', '', { rerender: true });
   if (mode === 'solid') {
     drawThrustCurve(document.getElementById('motor-curve-mini'), getMotor(cfg.motor.id));
-    document.getElementById('btn-pick-motor').addEventListener('click', openMotorPicker);
+    document.getElementById('btn-pick-motor').addEventListener('click', () => openMotorPicker());
     document.getElementById('in-motor-delay').addEventListener('change', (e) => {
       change(() => { cfg.motor.delay = e.target.value === 'P' ? 'P' : parseFloat(e.target.value); }, false);
     });
     bindInput('in-motor-overhang', cfg.motor, 'overhang', 'cm');
+    bindOtherMounts(cfg);
     document.getElementById('in-motor-eng').addEventListener('change', async (e) => {
       const { importEngFile } = await import('../../motor-picker.js');
       importEngFile(e);
@@ -115,4 +117,59 @@ export function renderMotorPanel({ box, title }) {
       });
     }
   }
+}
+
+const IGNITION = ['automatic', 'launch', 'ejection', 'burnout', 'never'];
+
+/** Every other motor mount (inner tubes, clusters, upper stages, boosters and pods). */
+function otherMounts(cfg, primary) {
+  const out = [];
+  walkComponents(cfg, (c) => {
+    if ((c.type === 'innertube' || c.type === 'bodytube') && (c.motorMount || c.motor) && c !== primary?.comp) out.push(c);
+  });
+  return out;
+}
+
+function otherMountsHTML(cfg, primary) {
+  const list = otherMounts(cfg, primary);
+  if (!list.length) return '';
+  const label = (c) => c.name || (c.nameKey ? t(c.nameKey) : t(`comp.${c.type}`));
+  return `
+    <div class="pt-2 border-t border-slate-800 space-y-2">
+      <span class="text-[11px] font-semibold text-slate-400 block">${t('motor.otherMounts')}</span>
+      ${list.map((c, i) => {
+        const m = c.motor?.id ? getMotor(c.motor.id) : null;
+        const delays = m ? motorDelays(m) : [];
+        return `
+        <div class="bg-space-950 border border-slate-800 rounded-lg p-2 space-y-1.5">
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="truncate text-slate-200">${label(c)}</span>
+            <span class="font-mono text-orange-300">${m ? `${m.mfr} ${m.name}` : t('motor.none')}</span>
+          </div>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button data-om-pick="${i}" class="btn-ui h-7 text-[11px]"><span class="ms ms-sm">manage_search</span>${t('motor.choose')}</button>
+            <button data-om-clear="${i}" class="btn-ui h-7 text-[11px]" ${m ? '' : 'disabled'}><span class="ms ms-sm">close</span>${t('motor.removeMotor')}</button>
+          </div>
+          ${m ? `
+          <div class="grid grid-cols-2 gap-1.5">
+            ${selectHTML(`om-ign-${i}`, t('motor.ignition'), c.motor.ignitionEvent || 'automatic', IGNITION.map(v => ({ v, l: t(`ignition.${v}`) })))}
+            ${selectHTML(`om-delay-${i}`, t('motor.delay'), String(c.motor.delay ?? 'P'), [...delays.filter(d => d !== 'P'), 'P'].map(d => ({ v: String(d), l: d === 'P' ? t('motor.plugged') : `${d} s` })))}
+          </div>
+          ${sliderHTML(`om-igd-${i}`, t('motor.ignitionDelay'), c.motor.ignitionDelay || 0, 0, 20, 0.1, 's')}` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+function bindOtherMounts(cfg) {
+  const primary = state.aeroMetrics.layout ? findMotorMount(state.aeroMetrics.layout) : null;
+  const list = otherMounts(cfg, primary);
+  list.forEach((c, i) => {
+    document.querySelector(`[data-om-pick="${i}"]`)?.addEventListener('click', () => openMotorPicker(c));
+    document.querySelector(`[data-om-clear="${i}"]`)?.addEventListener('click', () => change(() => { delete c.motor; }));
+    if (!c.motor) return;
+    bindInput(`om-ign-${i}`, c.motor, 'ignitionEvent', '', { rerender: true });
+    document.getElementById(`om-delay-${i}`)?.addEventListener('change', (e) => change(() => { c.motor.delay = e.target.value === 'P' ? 'P' : parseFloat(e.target.value); }, false));
+    bindInput(`om-igd-${i}`, c.motor, 'ignitionDelay', 's');
+  });
 }

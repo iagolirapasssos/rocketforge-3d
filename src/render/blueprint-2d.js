@@ -3,8 +3,8 @@
  * and rear view (fin sets around the body).
  */
 import { state } from '../core/state.js';
-import { customExtent } from '../core/components.js';
-import { noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
+import { customExtent, walkLayoutChildren } from '../core/components.js';
+import { defaultShapeParameter, noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
 import { analyzeFinGeometry } from '../physics/fin-geometry.js';
 
 const FIN_COLORS = ['#f59e0b', '#a78bfa', '#34d399', '#f472b6', '#60a5fa'];
@@ -24,8 +24,12 @@ export function draw2DView() {
 
 function drawSide(ctx, canvas, a) {
   const pad = 75;
-  const maxSpan = Math.max(0, ...a.layout.items.flatMap(it => it.children.filter(c => c.comp.type === 'finset').map(c => analyzeFinGeometry(c.comp).span)));
-  const halfH = a.D / 2 + maxSpan;
+  const finEntries = [];
+  walkLayoutChildren(a.layout, (e, parent, pod) => { if (e.comp.type === 'finset' && !pod) finEntries.push(e); });
+  let podReach = 0;
+  walkLayoutChildren(a.layout, (e, parent, pod) => { if (e.comp.type === 'podset' && !pod) podReach = Math.max(podReach, (e.radial || 0) + (e.pods?.maxDiameter || 0) / 2); });
+  const maxSpan = Math.max(0, ...finEntries.map(c => analyzeFinGeometry(c.comp).span));
+  const halfH = Math.max(a.D / 2 + maxSpan, podReach + maxSpan);
   const scale = Math.min((canvas.width - pad * 2) / a.totalLength, (canvas.height - pad * 2) / Math.max(a.D * 4.5, halfH * 2.4));
   const ox = (canvas.width - a.totalLength * scale) / 2;
   const cy = canvas.height / 2;
@@ -50,24 +54,38 @@ function drawSide(ctx, canvas, a) {
   ctx.setLineDash([]);
 
   let finIdx = 0;
-  for (const it of a.layout.items) {
-    const c = it.comp;
-    const sel = c.id === state.selectedComp;
-    ctx.lineWidth = sel ? 3 : 2;
-    const x0 = X(it.x0), x1 = X(it.x0 + it.length);
-    const r1 = Rpx(it.foreD / 2), r2 = Rpx(it.aftD / 2);
-    if (c.type === 'nosecone') {
-      ctx.strokeStyle = sel ? '#7dd3fc' : '#38bdf8';
-      outline(ctx, 24, t => [x0 + (x1 - x0) * t, noseRadiusAt(c.profile, t, r2, x1 - x0)], cy);
-    } else if (c.type === 'bodytube') {
-      ctx.strokeStyle = sel ? '#ffffff' : '#e2e8f0';
-      ctx.strokeRect(x0, cy - r1, x1 - x0, r1 * 2);
-    } else {
-      ctx.strokeStyle = sel ? '#67e8f9' : '#22d3ee';
-      outline(ctx, 12, t => [x0 + (x1 - x0) * t, transitionRadiusAt(c.shape, t, r1, r2)], cy);
-    }
+  const INTERNAL_COLORS = { innertube: '#a3e635', mass: '#2dd4bf', parachute: '#f472b6', streamer: '#fb923c', shockcord: '#facc15', tubecoupler: '#bef264', centeringring: '#fdba74', bulkhead: '#fdba74', engineblock: '#fb923c' };
 
-    for (const ch of it.children) {
+  // A stack of body parts (the rocket, or one pod drawn `dy` cm off the axis).
+  const drawStack = (items, dy) => {
+    const cyS = cy - Rpx(dy);
+    for (const it of items) {
+      const c = it.comp;
+      const sel = c.id === state.selectedComp;
+      ctx.lineWidth = sel ? 3 : 2;
+      const x0 = X(it.x0), x1 = X(it.x0 + it.length);
+      const r1 = Rpx(it.foreD / 2), r2 = Rpx(it.aftD / 2);
+      if (it.length <= 0 || Math.max(r1, r2) <= 0) { drawChildren(it.children, dy); continue; }
+      if (c.type === 'nosecone') {
+        const p = c.shapeParameter ?? defaultShapeParameter(c.profile);
+        const R = Math.max(r1, r2);
+        ctx.strokeStyle = sel ? '#7dd3fc' : '#38bdf8';
+        outline(ctx, 24, t => [x0 + (x1 - x0) * t, noseRadiusAt(c.profile, c.flipped ? 1 - t : t, R, x1 - x0, p)], cyS);
+      } else if (c.type === 'bodytube') {
+        ctx.strokeStyle = sel ? '#ffffff' : '#e2e8f0';
+        ctx.strokeRect(x0, cyS - r1, x1 - x0, r1 * 2);
+      } else {
+        const p = c.shapeParameter ?? defaultShapeParameter(c.shape);
+        ctx.strokeStyle = sel ? '#67e8f9' : '#22d3ee';
+        outline(ctx, 12, t => [x0 + (x1 - x0) * t, transitionRadiusAt(c.shape, t, r1, r2, p)], cyS);
+      }
+      drawChildren(it.children, dy);
+    }
+  };
+
+  const drawChildren = (entries, dy) => {
+    const cyS = cy - Rpx(dy);
+    for (const ch of entries) {
       const k = ch.comp;
       const chSel = k.id === state.selectedComp;
       const pr = Rpx(ch.parentR);
@@ -78,37 +96,54 @@ function drawSide(ctx, canvas, a) {
         [-1, 1].forEach(sign => {
           ctx.beginPath();
           geom.pts.forEach((p, i) => {
-            const px = X(ch.x0 + p[0]), py = cy + sign * (pr + p[1] * scale);
+            const px = X(ch.x0 + p[0]), py = cyS + sign * (pr + p[1] * scale);
             if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
           });
           ctx.closePath(); ctx.fill(); ctx.stroke();
         });
-      } else if (k.type === 'launchlug') {
-        const h = Math.max(2, Rpx(k.diameter));
+      } else if (k.type === 'tubefinset') {
+        const ro = Rpx(ch.outerR ?? (k.outerDiameter || 2.5) / 2);
+        ctx.strokeStyle = chSel ? '#ffffff' : '#fcd34d'; ctx.lineWidth = chSel ? 2.5 : 1.8;
+        [-1, 1].forEach(sign => ctx.strokeRect(X(ch.x0), cyS + sign * (pr + ro) - ro, Rpx(ch.length), ro * 2));
+      } else if (k.type === 'launchlug' || k.type === 'railbutton') {
+        const h = Math.max(2, Rpx(k.type === 'launchlug' ? k.diameter : k.height));
+        const w = k.type === 'launchlug' ? Rpx(ch.length) : Math.max(2, Rpx(k.outerDiameter));
         ctx.strokeStyle = chSel ? '#ffffff' : '#94a3b8'; ctx.lineWidth = 1.5;
-        ctx.strokeRect(X(ch.x0), cy - pr - h, Rpx(ch.length), h);
+        for (let i = 0; i < Math.max(1, k.count || 1); i++) ctx.strokeRect(X(ch.x0 + i * (k.separation || 0)), cyS - pr - h, w, h);
+      } else if (k.type === 'podset') {
+        const n = Math.max(1, k.count || 1);
+        for (let i = 0; i < n; i++) {
+          const ang = (k.angleDeg || 0) * Math.PI / 180 + (i * 2 * Math.PI) / n;
+          const off = (ch.radial || 0) * Math.cos(ang);
+          if (Math.abs(Math.cos(ang)) < 0.2 && n > 1) continue;
+          drawStack(ch.pods.items, dy + off);
+        }
+        continue;
       } else if (k.type === 'custom') {
         ctx.strokeStyle = chSel ? '#ffffff' : '#e879f9'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
         const asset = state.assets[k.assetId];
         const ext = asset?.size ? customExtent(k, asset) : [2, 2, 2];
         const hh = Rpx(ext[0]);
-        const yC = k.radial === 'axis' ? cy - Rpx(k.radialOffset || 0) : cy - pr - Rpx(k.radialOffset || 0) - Rpx(ext[0]) / 2;
+        const yC = k.radial === 'axis' ? cyS - Rpx(k.radialOffset || 0) : cyS - pr - Rpx(k.radialOffset || 0) - Rpx(ext[0]) / 2;
         ctx.strokeRect(X(ch.x0), yC - hh / 2, Rpx(ch.length), hh);
         ctx.setLineDash([]);
-      } else {
-        // Internal parts (inner tube, mass, parachute): dashed outline inside the body
-        const colors = { innertube: '#a3e635', mass: '#2dd4bf', parachute: '#f472b6' };
-        if (k.type === 'parachute' && k.enabled === false) continue;
-        ctx.strokeStyle = chSel ? '#ffffff' : colors[k.type]; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
-        const r = k.type === 'innertube' ? Rpx(k.diameter / 2) : pr * 0.7;
-        ctx.strokeRect(X(ch.x0), cy - r, Rpx(ch.length), r * 2);
-        if (k.type === 'mass' || k.type === 'parachute') {
-          ctx.beginPath(); ctx.moveTo(X(ch.x0), cy - r); ctx.lineTo(X(ch.x0 + ch.length), cy + r); ctx.stroke();
+      } else if (INTERNAL_COLORS[k.type]) {
+        // Internal parts: dashed outline inside the body
+        if ((k.type === 'parachute' || k.type === 'streamer') && k.enabled === false) continue;
+        ctx.strokeStyle = chSel ? '#ffffff' : INTERNAL_COLORS[k.type]; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+        const r = ch.outerR != null ? Rpx(ch.outerR) : (k.packedDiameter > 0 ? Rpx(k.packedDiameter / 2) : Rpx(ch.parentInnerR ?? ch.parentR) * 0.75);
+        const n = Math.max(1, k.count || 1);
+        for (let i = 0; i < n; i++) ctx.strokeRect(X(ch.x0 + i * (k.separation || 0)), cyS - r, Math.max(1, Rpx(ch.length)), r * 2);
+        if (k.type === 'mass' || k.type === 'parachute' || k.type === 'streamer') {
+          ctx.beginPath(); ctx.moveTo(X(ch.x0), cyS - r); ctx.lineTo(X(ch.x0 + ch.length), cyS + r); ctx.stroke();
         }
         ctx.setLineDash([]);
       }
+      if (ch.children?.length) drawChildren(ch.children, dy);
     }
-  }
+  };
+
+  drawStack(a.layout.items, 0);
 
   // Official OpenRocket CG and CP symbols
   const cgX = X(a.cgRef), cpX = X(a.cp);
@@ -140,12 +175,34 @@ function outline(ctx, steps, fn, cy) {
 
 function drawRear(ctx, canvas, a) {
   const cx = canvas.width / 2, cy = canvas.height / 2;
-  const finsets = a.layout.items.flatMap(it => it.children.filter(c => c.comp.type === 'finset'));
-  const maxSpan = Math.max(0, ...finsets.map(f => analyzeFinGeometry(f.comp).span));
-  const scale = Math.min(canvas.width, canvas.height) / Math.max(a.D * 4.5, (a.D / 2 + maxSpan) * 2.6);
+  const finsets = [];
+  walkLayoutChildren(a.layout, (e, parent, pod) => { if (e.comp.type === 'finset' && !pod) finsets.push(e); });
+  const tubes = [], pods = [];
+  walkLayoutChildren(a.layout, (e, parent, pod) => {
+    if (pod) return;
+    if (e.comp.type === 'tubefinset') tubes.push(e);
+    if (e.comp.type === 'podset') pods.push(e);
+  });
+  const maxSpan = Math.max(0, ...finsets.map(f => analyzeFinGeometry(f.comp).span), ...tubes.map(t => 2 * (t.outerR || 0)));
+  const podReach = Math.max(0, ...pods.map(p => (p.radial || 0) + (p.pods?.maxDiameter || 0) / 2));
+  const scale = Math.min(canvas.width, canvas.height) / Math.max(a.D * 4.5, (a.D / 2 + maxSpan) * 2.6, podReach * 2.6);
   const R = (a.D / 2) * scale;
   ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+
+  const around = (e, n, offsetDeg, fn) => {
+    for (let i = 0; i < n; i++) fn((offsetDeg || 0) * Math.PI / 180 + (i * Math.PI * 2) / n);
+  };
+  tubes.forEach(t => {
+    const ro = (t.outerR || 1) * scale, pr = t.parentR * scale;
+    ctx.strokeStyle = t.comp.id === state.selectedComp ? '#ffffff' : '#fcd34d'; ctx.lineWidth = 1.8;
+    around(t, t.comp.count || 6, t.comp.angleDeg, ang => { ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * (pr + ro), cy + Math.sin(ang) * (pr + ro), ro, 0, Math.PI * 2); ctx.stroke(); });
+  });
+  pods.forEach(p => {
+    const rp = (p.pods?.maxDiameter || 1) / 2 * scale, rr = (p.radial || 0) * scale;
+    ctx.strokeStyle = p.comp.id === state.selectedComp ? '#ffffff' : '#a5b4fc'; ctx.lineWidth = 1.8;
+    around(p, p.comp.count || 2, p.comp.angleDeg, ang => { ctx.beginPath(); ctx.arc(cx + Math.cos(ang) * rr, cy + Math.sin(ang) * rr, rp, 0, Math.PI * 2); ctx.stroke(); });
+  });
 
   finsets.forEach((f, idx) => {
     const k = f.comp;
