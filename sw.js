@@ -67,6 +67,7 @@ const LOCAL_ASSETS = [
   "src/ui/inspector/panels/parachute.js",
   "src/ui/inspector/panels/rocket.js",
   "src/ui/inspector/panels/transition.js",
+  "src/ui/layout.js",
   "src/ui/modals.js",
   "src/ui/motor-picker.js",
   "src/ui/optimizer.js",

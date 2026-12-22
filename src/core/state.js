@@ -36,3 +36,14 @@ export function loadConfig(cfg) {
   state.selectedComp = state.config.components[0]?.id || 'motor';
   state.selectedFinPtIdx = 1;
 }
+
+/** Name of the rocket for labels: the user's name, or the translated example name. */
+export function rocketName(cfg = state.config, translate = (k) => k) {
+  return cfg.name || (cfg.nameKey ? translate(cfg.nameKey) : '');
+}
+
+/** Safe file name for downloads. */
+export function rocketFileName(cfg = state.config, translate = (k) => k) {
+  return (rocketName(cfg, translate) || 'rocket').replace(/[^\w\-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60) || 'rocket';
+}
+

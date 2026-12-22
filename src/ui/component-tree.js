@@ -2,8 +2,9 @@
  * Component tree (left panel): shows the rocket structure and lets the user add, remove,
  * reorder and duplicate components, like the OpenRocket component tree.
  */
+import { onComponentPicked } from './layout.js';
 import { refreshAll } from '../app/controller.js';
-import { state } from '../core/state.js';
+import { rocketName, state } from '../core/state.js';
 import {
   AXIAL_TYPES, CHILD_TYPES, COMPONENT_META,
   addComponent, duplicateComponent, findComponent, moveComponent, removeComponent,
@@ -16,7 +17,7 @@ import { showToast } from './modals.js';
 
 /** Display name of a component: its own name or the translated type name. */
 export function componentLabel(c) {
-  return c.name || t(`comp.${c.type}`);
+  return c.name || (c.nameKey ? t(c.nameKey) : t(`comp.${c.type}`));
 }
 
 function subtitle(c) {
@@ -68,7 +69,7 @@ export function escapeHtml(s) {
 export function renderComponentTree() {
   const container = document.getElementById('component-tree');
   const cfg = state.config;
-  let html = fixedItemHTML('rocket', 'rocket', 'text-sky-300', cfg.name || t('comp.rocket'), t(`finish.${cfg.finish}`));
+  let html = fixedItemHTML('rocket', 'rocket', 'text-sky-300', rocketName(cfg, t) || t('comp.rocket'), t(`finish.${cfg.finish}`));
   html += '<div class="h-px bg-slate-800 my-1"></div>';
   for (const c of cfg.components) {
     html += itemHTML(c, 0);
@@ -83,7 +84,7 @@ export function renderComponentTree() {
   container.innerHTML = html;
 
   container.querySelectorAll('.comp-btn').forEach(btn => {
-    btn.addEventListener('click', () => selectComponent(btn.dataset.comp));
+    btn.addEventListener('click', () => { selectComponent(btn.dataset.comp); onComponentPicked(); });
   });
   updateToolbar();
 }

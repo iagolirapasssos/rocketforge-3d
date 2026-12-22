@@ -4,14 +4,15 @@
  */
 export const PRESETS = {
   coca_vinegar: {
-    name: 'Coca-Cola 2L RefPET (vinegar + baking soda)',
+    name: '',
+    nameKey: 'preset.coca_vinegar',
     propulsionMode: 'vinegar',
     finish: 'polished',
     components: [
       {
         id: 'nosecone-4',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'vonkarman',
         length: 22,
         diameter: 9.6,
@@ -25,7 +26,7 @@ export const PRESETS = {
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: 'PET bottle',
+        name: '', nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 1.1,
@@ -37,7 +38,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 11,
@@ -61,7 +62,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -72,7 +73,7 @@ export const PRESETS = {
           {
             id: 'parachute-3',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: false,
             diameter: 55,
             cd: 0.85,
@@ -88,7 +89,7 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: 'Bottle neck',
+        name: '', nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 9.6,
@@ -123,14 +124,15 @@ export const PRESETS = {
     }
   },
   coca_water: {
-    name: 'Coca-Cola 2L RefPET (water + air)',
+    name: '',
+    nameKey: 'preset.coca_water',
     propulsionMode: 'pet',
     finish: 'polished',
     components: [
       {
         id: 'nosecone-4',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'vonkarman',
         length: 22,
         diameter: 9.6,
@@ -144,7 +146,7 @@ export const PRESETS = {
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: 'PET bottle',
+        name: '', nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 1.1,
@@ -156,7 +158,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 11,
@@ -180,7 +182,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -191,7 +193,7 @@ export const PRESETS = {
           {
             id: 'parachute-3',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: false,
             diameter: 55,
             cd: 0.85,
@@ -207,7 +209,7 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: 'Bottle neck',
+        name: '', nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 9.6,
@@ -242,14 +244,15 @@ export const PRESETS = {
     }
   },
   pet_600: {
-    name: 'PET record 600 m (spliced 8 L)',
+    name: '',
+    nameKey: 'preset.pet_600',
     propulsionMode: 'pet',
     finish: 'polished',
     components: [
       {
         id: 'nosecone-4',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'vonkarman',
         length: 26,
         diameter: 8.8,
@@ -263,7 +266,7 @@ export const PRESETS = {
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: 'Body tube',
+        name: '',
         length: 112,
         diameter: 8.8,
         wallThickness: 0.9,
@@ -275,7 +278,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 14,
@@ -299,7 +302,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -310,7 +313,7 @@ export const PRESETS = {
           {
             id: 'parachute-3',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: false,
             diameter: 75,
             cd: 0.85,
@@ -326,7 +329,7 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: 'Bottle neck',
+        name: '', nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 6,
         foreDiameter: 8.8,
@@ -361,14 +364,15 @@ export const PRESETS = {
     }
   },
   mobfog: {
-    name: 'School PET rocket (MOBFOG)',
+    name: '',
+    nameKey: 'preset.mobfog',
     propulsionMode: 'pet',
     finish: 'regular',
     components: [
       {
         id: 'nosecone-4',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'ogive',
         length: 16,
         diameter: 9.6,
@@ -382,7 +386,7 @@ export const PRESETS = {
       {
         id: 'bodytube-5',
         type: 'bodytube',
-        name: 'PET bottle',
+        name: '', nameKey: 'part.petBottle',
         length: 35,
         diameter: 9.6,
         wallThickness: 0.6,
@@ -394,7 +398,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'freeform',
             count: 4,
             rootChord: 11,
@@ -418,7 +422,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -429,7 +433,7 @@ export const PRESETS = {
           {
             id: 'parachute-3',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: false,
             diameter: 60,
             cd: 0.85,
@@ -445,7 +449,7 @@ export const PRESETS = {
       {
         id: 'transition-6',
         type: 'transition',
-        name: 'Bottle neck',
+        name: '', nameKey: 'part.bottleNeck',
         shape: 'conical',
         length: 5,
         foreDiameter: 9.6,
@@ -480,14 +484,15 @@ export const PRESETS = {
     }
   },
   intermediario: {
-    name: 'Intermediate solid (Estes C6)',
+    name: '',
+    nameKey: 'preset.intermediario',
     propulsionMode: 'solid',
     finish: 'regular',
     components: [
       {
         id: 'nosecone-5',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'ogive',
         length: 14,
         diameter: 3.4,
@@ -501,7 +506,7 @@ export const PRESETS = {
       {
         id: 'bodytube-6',
         type: 'bodytube',
-        name: 'Body tube',
+        name: '',
         length: 42,
         diameter: 3.4,
         wallThickness: 1,
@@ -513,7 +518,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 4,
             rootChord: 7.5,
@@ -537,7 +542,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -548,7 +553,7 @@ export const PRESETS = {
           {
             id: 'mass-3',
             type: 'mass',
-            name: 'Payload',
+            name: '', nameKey: 'part.payload',
             kind: 'payload',
             mass: 12,
             length: 3,
@@ -559,7 +564,7 @@ export const PRESETS = {
           {
             id: 'parachute-4',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: true,
             diameter: 42,
             cd: 0.85,
@@ -596,14 +601,15 @@ export const PRESETS = {
     }
   },
   potencia: {
-    name: 'High power solid (AeroTech F42)',
+    name: '',
+    nameKey: 'preset.potencia',
     propulsionMode: 'solid',
     finish: 'polished',
     components: [
       {
         id: 'nosecone-5',
         type: 'nosecone',
-        name: 'Nose cone',
+        name: '',
         profile: 'vonkarman',
         length: 24,
         diameter: 5.6,
@@ -617,7 +623,7 @@ export const PRESETS = {
       {
         id: 'bodytube-6',
         type: 'bodytube',
-        name: 'Body tube',
+        name: '',
         length: 78,
         diameter: 5.6,
         wallThickness: 1.6,
@@ -629,7 +635,7 @@ export const PRESETS = {
           {
             id: 'finset-1',
             type: 'finset',
-            name: 'Fins',
+            name: '', nameKey: 'part.fins',
             mode: 'trapezoidal',
             count: 3,
             rootChord: 13,
@@ -653,7 +659,7 @@ export const PRESETS = {
           {
             id: 'launchlug-2',
             type: 'launchlug',
-            name: 'Launch lug',
+            name: '',
             length: 5,
             diameter: 0.8,
             positionRef: 'bottom',
@@ -664,7 +670,7 @@ export const PRESETS = {
           {
             id: 'mass-3',
             type: 'mass',
-            name: 'Payload',
+            name: '', nameKey: 'part.payload',
             kind: 'payload',
             mass: 45,
             length: 3,
@@ -675,7 +681,7 @@ export const PRESETS = {
           {
             id: 'parachute-4',
             type: 'parachute',
-            name: 'Parachute',
+            name: '',
             enabled: true,
             diameter: 75,
             cd: 0.95,
@@ -691,7 +697,7 @@ export const PRESETS = {
       {
         id: 'transition-7',
         type: 'transition',
-        name: 'Boattail',
+        name: '', nameKey: 'part.boattail',
         shape: 'conical',
         length: 5.5,
         foreDiameter: 5.6,

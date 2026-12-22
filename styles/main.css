@@ -126,3 +126,81 @@ input[type="range"]::-webkit-slider-thumb:hover {
   outline: none;
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Responsive layout                                                   */
+/* ------------------------------------------------------------------ */
+html, body { height: 100%; }
+.app-shell { height: 100vh; height: 100dvh; }
+
+/* Tabs: icons only on narrow screens */
+@media (max-width: 767.98px) {
+  .tab-label { display: none; }
+  .tab-btn { padding: 0 10px; }
+}
+
+/* Header actions: dropdown below 1800px, a row of buttons above */
+.header-menu { display: none; }
+@media (max-width: 1799.98px) {
+  .header-menu.open {
+    display: flex;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 8px;
+    width: min(20rem, calc(100vw - 16px));
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    background: #0b101d;
+    border: 1px solid #273558;
+    border-radius: 14px;
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.55);
+  }
+  .header-menu .btn-ui { justify-content: flex-start; height: 36px; width: 100%; }
+  .header-menu select { width: 100%; max-width: none; height: 36px; }
+}
+@media (min-width: 1800px) {
+  .header-menu { display: flex; align-items: center; gap: 8px; }
+  .header-menu .menu-label { display: none; }
+  .header-menu .btn-ui { padding: 0 9px; }
+  #btn-menu { display: none; }
+}
+
+/* Editor toolbar: one row that scrolls sideways when it does not fit */
+.toolbar-row {
+  max-width: calc(100% - 1rem);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.toolbar-row::-webkit-scrollbar { display: none; }
+
+/* Side panels become slide-in drawers on small screens */
+.side-panel { transition: transform 0.22s ease; }
+@media (max-width: 767.98px) {
+  #left-panel, #sim-left-panel {
+    position: absolute; top: 0; bottom: 0; left: 0; z-index: 35;
+    width: min(20rem, 88vw);
+    transform: translateX(-105%);
+    box-shadow: 12px 0 30px rgba(0, 0, 0, 0.45);
+  }
+  #editor-legend { display: none !important; }
+}
+@media (max-width: 1023.98px) {
+  #right-panel {
+    position: absolute; top: 0; bottom: 0; right: 0; z-index: 35;
+    width: min(22rem, 92vw);
+    transform: translateX(105%);
+    box-shadow: -12px 0 30px rgba(0, 0, 0, 0.45);
+  }
+}
+#left-panel.drawer-open, #sim-left-panel.drawer-open, #right-panel.drawer-open { transform: none; }
+
+/* Bigger touch targets on touch screens */
+@media (pointer: coarse) {
+  .btn-ui { min-height: 34px; }
+  input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; }
+}

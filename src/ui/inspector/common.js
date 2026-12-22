@@ -23,7 +23,7 @@ export function setTitle(title, type, text) {
 }
 
 export function nameHTML(comp) {
-  return textHTML('in-name', t('insp.name'), comp.name || '', t(`comp.${comp.type}`));
+  return textHTML('in-name', t('insp.name'), comp.name || '', comp.nameKey ? t(comp.nameKey) : t(`comp.${comp.type}`));
 }
 
 export function bindName(comp) {

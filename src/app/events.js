@@ -127,15 +127,6 @@ export function bindGlobalEvents() {
   });
   document.querySelectorAll('.cam-preset-btn').forEach(b => b.addEventListener('click', () => setEditorCamera(b.dataset.cam)));
 
-  document.getElementById('btn-mobile-tree').addEventListener('click', () => {
-    const lp = document.getElementById('left-panel');
-    lp.classList.toggle('hidden'); lp.classList.toggle('absolute'); lp.classList.toggle('inset-y-0'); lp.classList.toggle('left-0');
-  });
-  document.getElementById('btn-mobile-inspector').addEventListener('click', () => {
-    const rp = document.getElementById('right-panel');
-    rp.classList.toggle('hidden'); rp.classList.toggle('absolute'); rp.classList.toggle('inset-y-0'); rp.classList.toggle('right-0');
-  });
-  document.getElementById('btn-close-inspector').addEventListener('click', () => document.getElementById('right-panel').classList.add('hidden'));
   document.getElementById('btn-recalc-telemetry').addEventListener('click', () => { runFlightSimulation(); renderTelemetryView(); });
   document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
 

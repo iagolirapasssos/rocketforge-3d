@@ -5,7 +5,7 @@
 import { refreshAll, syncSimControls } from '../app/controller.js';
 import { componentsOfType } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
-import { loadConfig, state } from '../core/state.js';
+import { loadConfig, rocketFileName, state } from '../core/state.js';
 import { addCustomMotors, getCustomMotors } from '../data/motors.js';
 import { t } from '../i18n/index.js';
 import { showToast } from '../ui/modals.js';
@@ -30,7 +30,7 @@ export function buildProject() {
 
 export function saveProject() {
   const project = buildProject();
-  const safe = (state.config.name || 'rocket').replace(/[^\w\-]+/g, '_').slice(0, 60);
+  const safe = rocketFileName(state.config, t);
   downloadBlob(new Blob([JSON.stringify(project)], { type: 'application/json' }), `${safe}.rocketforge.json`);
   showToast(t('toast.projectSaved'));
 }

@@ -11,6 +11,8 @@ export default {
   'header.analysisTitle': 'Análisis de piezas (Barrowman) y optimizador de alcance',
   'header.exportTitle': 'Importar/exportar OpenRocket, impresión 3D y corte láser',
   'header.language': 'Idioma',
+  'header.menu': 'Menú',
+  'common.close': 'Cerrar',
   'menu.save': 'Guardar',
   'menu.open': 'Abrir',
 
@@ -66,6 +68,11 @@ export default {
   'comp.custom': 'Pieza 3D',
   'comp.motor': 'Motor',
   'comp.env': 'Lanzamiento y clima',
+  'part.petBottle': 'Botella PET',
+  'part.fins': 'Aletas',
+  'part.bottleNeck': 'Cuello de botella',
+  'part.payload': 'Carga útil',
+  'part.boattail': 'Cola cónica',
   'common.disabled': 'desactivado',
 
   'preview.title': 'Vista previa del vuelo (RK4)',

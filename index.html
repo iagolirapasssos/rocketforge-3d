@@ -27,50 +27,38 @@
   <script src="src/tailwind.config.js?v=2.0.0"></script>
   <link rel="stylesheet" href="styles/main.css?v=2.0.0" />
 </head>
-<body class="h-screen w-screen flex flex-col overflow-hidden bg-space-950 text-slate-200">
+<body class="app-shell w-screen flex flex-col overflow-hidden bg-space-950 text-slate-200">
 
   <!-- TOP BAR -->
-  <header class="h-14 shrink-0 bg-space-900/95 border-b border-slate-800/90 px-3 flex items-center justify-between gap-2 z-30 overflow-x-auto">
-    <!-- Logo, preset and project -->
+  <header class="relative h-14 shrink-0 bg-space-900/95 border-b border-slate-800/90 px-2 sm:px-3 flex items-center gap-2 z-40">
+    <!-- Logo -->
     <div class="flex items-center gap-2 shrink-0">
-      <div class="flex items-center gap-2">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
-          <span class="ms ms-lg text-white">rocket_launch</span>
-        </div>
-        <div class="leading-tight hidden sm:block">
-          <div class="font-bold text-sm tracking-wide text-white">RocketForge <span class="text-sky-400">3D</span></div>
-          <div class="text-[10px] font-mono text-slate-400 uppercase tracking-wider">OpenRocket CAD · <span id="app-version">v2.0.0</span></div>
-        </div>
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20 shrink-0">
+        <span class="ms ms-lg text-white">rocket_launch</span>
       </div>
-
-      <select id="preset-select" class="h-8 bg-space-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 focus:outline-none focus:border-sky-500 cursor-pointer max-w-[220px]" data-i18n-title="header.presets">
-        <option value="coca_vinegar" selected data-i18n="preset.coca_vinegar">Coca-Cola 2L RefPET (vinegar + baking soda · 200 PSI)</option>
-        <option value="coca_water" data-i18n="preset.coca_water">Coca-Cola 2L RefPET (water + air · 200 PSI)</option>
-        <option value="pet_600" data-i18n="preset.pet_600">PET record 600 m (spliced 8 L · 200 PSI)</option>
-        <option value="mobfog" data-i18n="preset.mobfog">School PET rocket (MOBFOG 45° · 80 PSI)</option>
-        <option value="intermediario" data-i18n="preset.intermediario">Intermediate solid, Estes C6 (90°)</option>
-        <option value="potencia" data-i18n="preset.potencia">High power solid, AeroTech F42 (90°)</option>
-      </select>
-      <button id="btn-save-project" class="btn-ui h-8 px-2" data-i18n-title="header.saveTitle"><span class="ms ms-sm">save</span><span class="hidden lg:inline" data-i18n="menu.save">Save</span></button>
-      <label class="btn-ui h-8 px-2 cursor-pointer" data-i18n-title="header.openTitle"><span class="ms ms-sm">folder_open</span><span class="hidden lg:inline" data-i18n="menu.open">Open</span><input id="input-open-project" type="file" accept=".json,.rocketforge.json" class="hidden" /></label>
+      <div class="leading-tight hidden lg:block">
+        <div class="font-bold text-sm tracking-wide text-white whitespace-nowrap">RocketForge <span class="text-sky-400">3D</span></div>
+        <div class="text-[10px] font-mono text-slate-400 uppercase tracking-wider whitespace-nowrap">OpenRocket CAD · <span id="app-version">v2.0.0</span></div>
+      </div>
     </div>
 
     <!-- Mode tabs -->
     <nav class="flex items-center gap-1 bg-space-950/80 p-1 rounded-xl border border-slate-800 shrink-0">
-      <button id="tab-editor" class="tab-btn tab-active">
-        <span class="ms ms-sm">architecture</span><span data-i18n="tab.editor">Editor</span>
+      <button id="tab-editor" class="tab-btn tab-active" data-i18n-title="tab.editor">
+        <span class="ms ms-sm">architecture</span><span class="tab-label" data-i18n="tab.editor">Editor</span>
       </button>
-      <button id="tab-sim" class="tab-btn">
-        <span class="ms ms-sm">flight_takeoff</span><span data-i18n="tab.sim">3D Simulation</span>
+      <button id="tab-sim" class="tab-btn" data-i18n-title="tab.sim">
+        <span class="ms ms-sm">flight_takeoff</span><span class="tab-label" data-i18n="tab.sim">3D Simulation</span>
       </button>
-      <button id="tab-telemetry" class="tab-btn">
-        <span class="ms ms-sm">monitoring</span><span data-i18n="tab.telemetry">Telemetry</span>
+      <button id="tab-telemetry" class="tab-btn" data-i18n-title="tab.telemetry">
+        <span class="ms ms-sm">monitoring</span><span class="tab-label" data-i18n="tab.telemetry">Telemetry</span>
       </button>
     </nav>
 
-    <!-- Engineering readouts and tools -->
-    <div class="flex items-center gap-2 shrink-0">
-      <div class="hidden xl:flex items-center gap-2 font-mono text-xs">
+    <div class="flex-1"></div>
+
+    <!-- Engineering readouts -->
+      <div class="hidden xl:flex items-center gap-2 font-mono text-xs shrink-0">
         <div class="bg-space-800/90 border border-slate-700/80 rounded-lg px-2 py-1 flex flex-col items-end">
           <span class="text-[9px] text-slate-400 uppercase" data-i18n="hud.mass">Mass</span>
           <span id="hud-mass" class="font-bold text-slate-100 leading-none">0 g</span>
@@ -89,37 +77,60 @@
         </div>
       </div>
 
-      <button id="btn-open-motors" class="btn-ui" data-i18n-title="header.motorsTitle">
-        <span class="ms ms-sm text-orange-400">local_fire_department</span><span class="hidden md:inline" data-i18n="header.motors">Motors</span>
-      </button>
+    <button id="btn-open-motors" class="btn-ui shrink-0" data-i18n-title="header.motorsTitle">
+      <span class="ms ms-sm text-orange-400">local_fire_department</span><span class="hidden md:inline" data-i18n="header.motors">Motors</span>
+    </button>
+    <button id="btn-menu" class="btn-ui shrink-0 px-2" aria-expanded="false" aria-controls="header-menu" data-i18n-title="header.menu" data-i18n-aria-label="header.menu">
+      <span class="ms">menu</span>
+    </button>
+
+    <!-- More actions: a dropdown on small screens, a row of buttons on very wide screens -->
+    <div id="header-menu" class="header-menu">
+        <select id="preset-select" class="h-8 bg-space-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 focus:outline-none focus:border-sky-500 cursor-pointer max-w-[200px] min-w-0" data-i18n-title="header.presets">
+          <option value="coca_vinegar" selected data-i18n="preset.coca_vinegar">Coca-Cola 2L RefPET (vinegar + baking soda · 200 PSI)</option>
+          <option value="coca_water" data-i18n="preset.coca_water">Coca-Cola 2L RefPET (water + air · 200 PSI)</option>
+          <option value="pet_600" data-i18n="preset.pet_600">PET record 600 m (spliced 8 L · 200 PSI)</option>
+          <option value="mobfog" data-i18n="preset.mobfog">School PET rocket (MOBFOG 45° · 80 PSI)</option>
+          <option value="intermediario" data-i18n="preset.intermediario">Intermediate solid, Estes C6 (90°)</option>
+          <option value="potencia" data-i18n="preset.potencia">High power solid, AeroTech F42 (90°)</option>
+        </select>
+      <button id="btn-save-project" class="btn-ui" data-i18n-title="header.saveTitle"><span class="ms ms-sm">save</span><span class="menu-label" data-i18n="menu.save">Save</span></button>
+      <label class="btn-ui cursor-pointer" data-i18n-title="header.openTitle"><span class="ms ms-sm">folder_open</span><span class="menu-label" data-i18n="menu.open">Open</span><input id="input-open-project" type="file" accept=".json,.rocketforge.json" class="hidden" /></label>
       <button id="btn-open-analysis" class="btn-ui" data-i18n-title="header.analysisTitle">
-        <span class="ms ms-sm text-sky-400">science</span><span class="hidden md:inline" data-i18n="header.analysis">Analysis</span>
+        <span class="ms ms-sm text-sky-400">science</span><span class="menu-label" data-i18n="header.analysis">Analysis</span>
       </button>
       <button id="btn-open-export" class="btn-ui" data-i18n-title="header.exportTitle">
-        <span class="ms ms-sm text-amber-400">inventory_2</span><span class="hidden md:inline">ORK / STL / SVG</span>
+        <span class="ms ms-sm text-amber-400">inventory_2</span><span class="menu-label">ORK / STL / SVG</span>
       </button>
       <button id="btn-download" class="btn-ui" data-i18n-title="download.buttonTitle">
-        <span class="ms ms-sm text-emerald-400">download</span><span class="hidden md:inline" data-i18n="download.button">Download app</span>
+        <span class="ms ms-sm text-emerald-400">download</span><span data-i18n="download.button">Download app</span>
       </button>
       <button id="btn-install" class="btn-ui btn-primary hidden" data-i18n-title="pwa.installTitle">
-        <span class="ms ms-sm">install_desktop</span><span class="hidden md:inline" data-i18n="pwa.install">Install app</span>
+        <span class="ms ms-sm">install_desktop</span><span data-i18n="pwa.install">Install app</span>
       </button>
-      <select id="lang-select" class="h-8 bg-space-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-1.5 cursor-pointer" data-i18n-title="header.language" aria-label="Language">
-        <option value="en">EN</option>
-        <option value="pt">PT</option>
-        <option value="es">ES</option>
-      </select>
+      <label class="menu-lang flex items-center gap-2">
+        <span class="ms ms-sm text-slate-400">translate</span>
+        <select id="lang-select" class="h-8 bg-space-800 border border-slate-700 text-xs text-slate-200 rounded-lg px-1.5 cursor-pointer flex-1" data-i18n-title="header.language" aria-label="Language">
+          <option value="en">English</option>
+          <option value="pt">Português</option>
+          <option value="es">Español</option>
+        </select>
+      </label>
     </div>
   </header>
+
+  <!-- Dark layer behind open side panels and menus on small screens -->
+  <div id="drawer-backdrop" class="hidden fixed inset-x-0 bottom-0 top-14 bg-black/50 z-30"></div>
 
   <!-- MAIN AREA -->
   <main class="flex-1 relative flex overflow-hidden">
 
     <!-- LEFT PANEL: COMPONENT TREE (EDITOR) -->
-    <aside id="left-panel" class="w-64 shrink-0 bg-space-900/95 border-r border-slate-800 flex flex-col z-20 hidden md:flex">
+    <aside id="left-panel" class="side-panel w-64 shrink-0 bg-space-900/95 border-r border-slate-800 flex flex-col z-20">
       <div class="p-3 border-b border-slate-800 flex items-center justify-between gap-2">
         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400" data-i18n="tree.title">Components</span>
         <div class="flex items-center gap-1.5">
+          <button class="btn-ui h-6 px-1.5 md:hidden" data-close-drawer="left-panel" data-i18n-aria-label="common.close"><span class="ms ms-sm">close</span></button>
           <span id="rocket-len-badge" class="text-[10px] font-mono bg-space-800 text-sky-400 px-2 py-0.5 rounded border border-slate-700">0 cm</span>
           <button id="btn-autostab" class="btn-ui h-6 px-1.5 text-[10px]" data-i18n-title="tree.autostabTitle">
             <span class="ms ms-sm text-amber-400">auto_fix_high</span>1.5
@@ -168,12 +179,12 @@
     </aside>
 
     <!-- LEFT PANEL: FLIGHT CONTROL (SIMULATION TAB) -->
-    <aside id="sim-left-panel" class="w-72 shrink-0 bg-space-900/95 border-r border-slate-800 flex-col z-20 hidden overflow-y-auto p-3 space-y-3.5">
+    <aside id="sim-left-panel" class="side-panel w-72 shrink-0 bg-space-900/95 border-r border-slate-800 flex-col z-20 hidden overflow-y-auto p-3 space-y-3.5">
       <div class="flex items-center justify-between border-b border-slate-800 pb-2">
         <span class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
           <span class="ms ms-sm">tune</span><span data-i18n="sim.control">Flight control</span>
         </span>
-        <span id="sim-mode-tag" class="text-[10px] font-mono text-slate-400">RK4</span>
+        <span class="flex items-center gap-1.5"><span id="sim-mode-tag" class="text-[10px] font-mono text-slate-400">RK4</span><button class="btn-ui h-6 px-1.5 md:hidden" data-close-drawer="sim-left-panel" data-i18n-aria-label="common.close"><span class="ms ms-sm">close</span></button></span>
       </div>
 
       <div class="space-y-1.5">
@@ -247,34 +258,31 @@
       </div>
 
       <!-- Editor toolbar -->
-      <div id="editor-toolbar" class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none z-10">
-        <div class="flex items-center gap-1.5 pointer-events-auto flex-wrap">
-          <button id="btn-mobile-tree" class="md:hidden btn-ui"><span class="ms ms-sm">account_tree</span><span data-i18n="tree.title">Components</span></button>
-          <div class="glass-panel p-1 rounded-xl flex items-center gap-1">
-            <button data-eview="3d" class="eview-btn btn-ui active h-7 px-2.5 text-[11px]"><span class="ms ms-sm">view_in_ar</span>3D</button>
-            <button data-eview="2d-side" class="eview-btn btn-ui h-7 px-2.5 text-[11px]"><span class="ms ms-sm">straighten</span><span data-i18n="view.side2d">2D side</span></button>
-            <button data-eview="2d-rear" class="eview-btn btn-ui h-7 px-2.5 text-[11px]"><span class="ms ms-sm">adjust</span><span data-i18n="view.rear2d">2D rear</span></button>
-          </div>
-          <button id="btn-xray" class="btn-ui h-9 glass-panel">
-            <span class="ms ms-sm">visibility</span><span class="hidden sm:inline" data-i18n="view.xray">X-ray</span>
-          </button>
-          <button id="btn-cgcp" class="btn-ui h-9 glass-panel border-sky-500/50 text-sky-300">
-            <span class="ms ms-sm">my_location</span><span class="hidden sm:inline">CG / CP</span>
-          </button>
-          <button id="btn-render" class="btn-ui h-9 glass-panel" data-i18n-title="view.renderTitle">
-            <span class="ms ms-sm">photo_camera_back</span><span class="hidden sm:inline" data-i18n="view.render">Realistic</span>
-          </button>
-          <button id="btn-save-render" class="btn-ui h-9 glass-panel" data-i18n-title="view.saveImageTitle">
-            <span class="ms ms-sm">image</span><span class="hidden sm:inline" data-i18n="view.saveImage">Save image</span>
-          </button>
+      <div id="editor-toolbar" class="toolbar-row absolute top-2 left-2 z-10 flex items-center gap-1.5">
+        <button id="btn-mobile-tree" class="md:hidden btn-ui h-9 glass-panel shrink-0" data-i18n-title="tree.title"><span class="ms ms-sm">account_tree</span><span class="hidden sm:inline" data-i18n="tree.title">Components</span></button>
+        <button id="btn-mobile-inspector" class="lg:hidden btn-ui btn-primary h-9 shrink-0" data-i18n-title="insp.title"><span class="ms ms-sm">tune</span><span class="hidden sm:inline" data-i18n="insp.edit">Edit</span></button>
+        <div class="glass-panel p-1 rounded-xl flex items-center gap-1 shrink-0">
+          <button data-eview="3d" class="eview-btn btn-ui active h-7 px-2.5 text-[11px]"><span class="ms ms-sm">view_in_ar</span>3D</button>
+          <button data-eview="2d-side" class="eview-btn btn-ui h-7 px-2.5 text-[11px]" data-i18n-title="view.side2d"><span class="ms ms-sm">straighten</span><span class="hidden 2xl:inline" data-i18n="view.side2d">2D side</span></button>
+          <button data-eview="2d-rear" class="eview-btn btn-ui h-7 px-2.5 text-[11px]" data-i18n-title="view.rear2d"><span class="ms ms-sm">adjust</span><span class="hidden 2xl:inline" data-i18n="view.rear2d">2D rear</span></button>
         </div>
-
-        <div id="cam-3d-group" class="flex items-center gap-1 pointer-events-auto glass-panel p-1 rounded-xl">
+        <button id="btn-xray" class="btn-ui h-9 glass-panel shrink-0" data-i18n-title="view.xray">
+          <span class="ms ms-sm">visibility</span><span class="hidden 2xl:inline" data-i18n="view.xray">X-ray</span>
+        </button>
+        <button id="btn-cgcp" class="btn-ui h-9 glass-panel border-sky-500/50 text-sky-300 shrink-0" title="CG / CP">
+          <span class="ms ms-sm">my_location</span><span class="hidden 2xl:inline">CG / CP</span>
+        </button>
+        <button id="btn-render" class="btn-ui h-9 glass-panel shrink-0" data-i18n-title="view.renderTitle">
+          <span class="ms ms-sm">photo_camera_back</span><span class="hidden 2xl:inline" data-i18n="view.render">Realistic</span>
+        </button>
+        <button id="btn-save-render" class="btn-ui h-9 glass-panel shrink-0" data-i18n-title="view.saveImageTitle">
+          <span class="ms ms-sm">image</span><span class="hidden 2xl:inline" data-i18n="view.saveImage">Save image</span>
+        </button>
+        <div id="cam-3d-group" class="flex items-center gap-1 glass-panel p-1 rounded-xl shrink-0">
           <button data-cam="iso" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent" data-i18n="cam.iso">Isometric</button>
           <button data-cam="side" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent" data-i18n="cam.sideView">Side</button>
           <button data-cam="rear" class="cam-preset-btn btn-ui h-7 px-2 text-[11px] border-transparent bg-transparent" data-i18n="cam.rear">Rear</button>
         </div>
-        <button id="btn-mobile-inspector" class="lg:hidden pointer-events-auto btn-ui"><span class="ms ms-sm">tune</span><span data-i18n="insp.edit">Edit</span></button>
       </div>
 
       <!-- CG / CP legend -->
@@ -290,8 +298,9 @@
       </div>
 
       <!-- LIVE FLIGHT HUD (SIMULATION) -->
-      <div id="sim-hud" class="hidden absolute top-3 left-3 right-3 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
-        <div class="glass-panel rounded-xl p-2.5 grid grid-cols-3 sm:grid-cols-6 gap-3 font-mono pointer-events-auto">
+      <div id="sim-hud" class="hidden absolute top-2 left-2 right-2 flex flex-wrap items-start justify-between gap-2 pointer-events-none z-10">
+        <button id="btn-mobile-sim" class="md:hidden btn-ui h-9 glass-panel pointer-events-auto" data-i18n-title="sim.control"><span class="ms ms-sm">tune</span><span data-i18n="sim.control">Flight control</span></button>
+        <div class="glass-panel rounded-xl p-2 sm:p-2.5 grid grid-cols-3 sm:grid-cols-6 gap-x-3 gap-y-1.5 font-mono pointer-events-auto">
           <div><div class="text-[9px] text-slate-400 uppercase" data-i18n="simhud.altitude">Altitude</div><div id="sim-alt" class="text-sm font-bold text-sky-400">0.0 m</div></div>
           <div><div class="text-[9px] text-slate-400 uppercase" data-i18n="simhud.distance">Distance</div><div id="sim-dist" class="text-sm font-bold text-emerald-400">0.0 m</div></div>
           <div><div class="text-[9px] text-slate-400 uppercase" data-i18n="simhud.speed">Speed</div><div id="sim-vel" class="text-sm font-bold text-amber-300">0.0 m/s</div></div>
@@ -303,7 +312,7 @@
       </div>
 
       <!-- SIMULATION PLAYBACK -->
-      <div id="sim-controls" class="hidden absolute bottom-3 left-3 right-3 glass-panel rounded-2xl p-3 flex flex-col gap-2 z-10">
+      <div id="sim-controls" class="hidden absolute bottom-2 left-2 right-2 glass-panel rounded-2xl p-2 sm:p-3 flex flex-col gap-2 z-10">
         <div class="flex items-center gap-3">
           <span id="sim-scrub-cur" class="font-mono text-xs text-slate-300 w-12">0.0s</span>
           <input id="sim-timeline" type="range" min="0" max="1000" value="0" step="1" class="flex-1" />
@@ -322,7 +331,7 @@
             </button>
           </div>
           <div class="flex items-center gap-1 font-mono text-xs">
-            <span class="text-slate-400 mr-1 text-[11px]" data-i18n="sim.speed">Speed:</span>
+            <span class="hidden sm:inline text-slate-400 mr-1 text-[11px]" data-i18n="sim.speed">Speed:</span>
             <button data-speed="0.25" class="speed-btn btn-ui h-7 px-2 text-[11px]">0.25x</button>
             <button data-speed="0.5" class="speed-btn btn-ui h-7 px-2 text-[11px]">0.5x</button>
             <button data-speed="1" class="speed-btn btn-ui active h-7 px-2 text-[11px]">1x</button>
@@ -334,12 +343,12 @@
     </section>
 
     <!-- RIGHT PANEL: PROPERTY INSPECTOR (EDITOR) -->
-    <aside id="right-panel" class="w-80 shrink-0 bg-space-900/95 border-l border-slate-800 flex flex-col z-20 hidden lg:flex">
+    <aside id="right-panel" class="side-panel w-80 shrink-0 bg-space-900/95 border-l border-slate-800 flex flex-col z-20">
       <div class="p-3 border-b border-slate-800 flex items-center justify-between">
         <span id="inspector-title" class="text-xs font-bold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
           <span class="ms ms-sm">tune</span><span data-i18n="insp.title">Inspector</span>
         </span>
-        <button id="btn-close-inspector" class="lg:hidden btn-ui h-6 px-1.5"><span class="ms ms-sm">close</span></button>
+        <button id="btn-close-inspector" class="lg:hidden btn-ui h-6 px-1.5" data-close-drawer="right-panel" data-i18n-aria-label="common.close"><span class="ms ms-sm">close</span></button>
       </div>
       <div id="inspector-content" class="flex-1 overflow-y-auto p-3.5 space-y-3.5 text-xs"></div>
     </aside>
@@ -405,7 +414,7 @@
   </main>
 
   <!-- MODAL: COMPONENT ANALYSIS (BARROWMAN) & RANGE OPTIMIZER -->
-  <div id="modal-analysis" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+  <div id="modal-analysis" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-2 sm:p-4">
     <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[86vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -443,8 +452,8 @@
   </div>
 
   <!-- MODAL: OPENROCKET (.ORK), STL 1:1 mm AND SVG LASER CUT 1:1 mm -->
-  <div id="modal-export" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-xl overflow-hidden shadow-2xl">
+  <div id="modal-export" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-2 sm:p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-xl max-h-[94dvh] overflow-y-auto shadow-2xl">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <span class="ms text-amber-400">inventory_2</span><span data-i18n="export.title">OpenRocket (.ork) and digital fabrication (real scale 1:1 mm)</span>
@@ -461,7 +470,7 @@
         </div>
         <div class="bg-space-950 border border-slate-800 rounded-xl p-3.5 space-y-2">
           <div class="font-bold text-amber-400 flex items-center gap-1.5"><span class="ms ms-sm">view_in_ar</span><span data-i18n="export.stl">3D printing (binary STL, 1:1 in millimeters)</span></div>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <button data-stl="all" class="btn-stl btn-ui"><span class="ms ms-sm">rocket_launch</span><span data-i18n="export.stlAll">Whole rocket</span></button>
             <button data-stl="selected" class="btn-stl btn-ui"><span class="ms ms-sm">select</span><span data-i18n="export.stlSelected">Selected part</span></button>
             <button data-stl="fin" class="btn-stl btn-ui"><span class="ms ms-sm">polyline</span><span data-i18n="export.stlFin">One fin, flat</span></button>
@@ -476,7 +485,7 @@
   </div>
 
   <!-- MODAL: DESKTOP DOWNLOADS -->
-  <div id="modal-download" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+  <div id="modal-download" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-2 sm:p-4">
     <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3.5 border-b border-slate-800 flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -499,7 +508,7 @@
   </div>
 
   <!-- MODAL: MOTOR PICKER -->
-  <div id="modal-motor-picker" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+  <div id="modal-motor-picker" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50 p-2 sm:p-4">
     <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="px-5 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
@@ -517,8 +526,8 @@
         <select id="mp-dia" class="h-8 bg-space-800 border border-slate-700 rounded-lg px-2 text-slate-100"></select>
         <label class="flex items-center gap-1.5 text-slate-300"><input id="mp-fit" type="checkbox" checked class="accent-sky-500" /><span data-i18n="motor.fitsMount">Fits the motor mount</span></label>
       </div>
-      <div class="flex-1 overflow-hidden grid grid-cols-1 md:grid-cols-[1fr_320px]">
-        <div class="overflow-y-auto">
+      <div class="flex-1 overflow-y-auto md:overflow-hidden grid grid-cols-1 md:grid-cols-[1fr_320px]">
+        <div class="overflow-auto max-h-[50vh] md:max-h-none">
           <table class="w-full text-[11px] font-mono text-left">
             <thead class="sticky top-0 bg-space-900 text-slate-400">
               <tr>
@@ -543,8 +552,8 @@
   </div>
 
   <!-- MODAL: FREEFORM FIN EDITOR + CORNER ROUNDING -->
-  <div id="modal-fin-editor" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
-    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col shadow-2xl">
+  <div id="modal-fin-editor" class="fixed inset-0 bg-black/80 backdrop-blur-sm hidden items-center justify-center z-50 p-2 sm:p-4">
+    <div class="bg-space-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[94dvh] overflow-y-auto flex flex-col shadow-2xl">
       <div class="px-5 py-3 border-b border-slate-800 flex items-center justify-between">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
           <span class="ms text-amber-400">polyline</span><span data-i18n="finEditor.title">Freeform fin editor</span>

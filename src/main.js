@@ -10,6 +10,7 @@ import { setEditorCamera } from './render/camera.js';
 import { initThree } from './render/scene.js';
 import { initComponentToolbar } from './ui/component-tree.js';
 import { initDownloads } from './ui/downloads.js';
+import { initLayout } from './ui/layout.js';
 import { initModalFinEditorEvents } from './ui/fin-editor.js';
 import { bindModalCloseButtons } from './ui/modals.js';
 import { renderTelemetryView } from './ui/telemetry.js';
@@ -26,6 +27,7 @@ function start() {
   setEditorCamera('iso');
   initPWA();
   initDownloads();
+  initLayout();
 
   // Re-render everything built from code when the language changes.
   window.addEventListener('rf:languagechange', () => {

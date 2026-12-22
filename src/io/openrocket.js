@@ -7,7 +7,7 @@
 import { refreshAll, syncSimControls } from '../app/controller.js';
 import { createComponent } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
-import { loadConfig, state } from '../core/state.js';
+import { loadConfig, rocketFileName, rocketName, state } from '../core/state.js';
 import { allMotors, getMotor } from '../data/motors.js';
 import { PRESETS } from '../data/presets.js';
 import { MATERIALS } from '../data/materials.js';
@@ -42,7 +42,7 @@ function motorXml(cfg) {
 }
 
 function childXml(c, cfg, mountHere) {
-  const name = `<name>${esc(c.name || c.type)}</name>`;
+  const name = `<name>${esc(c.name || (c.nameKey ? t(c.nameKey) : t(`comp.${c.type}`)))}</name>`;
   switch (c.type) {
     case 'finset': {
       const common = `${name}<color red="0" green="0" blue="0"/>${positionXml(c)}${materialXml(c.material)}<fincount>${c.count}</fincount><rotation>${c.rotationDeg || 0}</rotation><thickness>${(c.thickness / 1000).toFixed(4)}</thickness><crosssection>square</crosssection><cant>0.0</cant>`;
@@ -73,7 +73,7 @@ export function buildOrkXml(cfg = state.config) {
   const hasInnerMount = tubes.some(tb => (tb.children || []).some(ch => ch.type === 'innertube' && ch.motorMount));
   const lastTube = tubes[tubes.length - 1];
   const axial = cfg.components.map(c => {
-    const name = `<name>${esc(c.name || c.type)}</name>`;
+    const name = `<name>${esc(c.name || (c.nameKey ? t(c.nameKey) : t(`comp.${c.type}`)))}</name>`;
     if (c.type === 'nosecone') {
       const [shape, param] = SHAPE_TO_ORK[c.profile] || ['ogive', 1];
       return `<nosecone>${name}${materialXml(c.material)}<finish>normal</finish><length>${m(c.length)}</length><thickness>${(c.wallThickness / 1000).toFixed(4)}</thickness><shape>${shape}</shape><shapeclipped>false</shapeclipped><shapeparameter>${param}</shapeparameter><aftradius>${c.autoDiameter ? 'auto' : m(c.diameter / 2)}</aftradius><aftshoulderradius>0.0</aftshoulderradius><aftshoulderlength>0.0</aftshoulderlength><aftshoulderthickness>0.0</aftshoulderthickness><aftshouldercapped>false</aftshouldercapped>${c.ballast > 0 ? `<subcomponents><masscomponent><name>Nose ballast</name><position type="top">${m(c.length * 0.2)}</position><packedlength>0.01</packedlength><packedradius>0.005</packedradius><mass>${(c.ballast / 1000).toFixed(5)}</mass></masscomponent></subcomponents>` : ''}</nosecone>`;
@@ -89,7 +89,7 @@ export function buildOrkXml(cfg = state.config) {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <openrocket version="1.8" creator="RocketForge 3D">
 <rocket>
-<name>${esc(cfg.name || 'RocketForge rocket')}</name>
+<name>${esc(rocketName(cfg, t) || 'RocketForge rocket')}</name>
 <motorconfiguration configid="rf-config" default="true"/>
 <referencetype>maximum</referencetype>
 <subcomponents>
@@ -108,7 +108,7 @@ ${axial}
 export async function exportORK() {
   const zip = new JSZip();
   zip.file('rocket.ork', buildOrkXml());
-  const safe = (state.config.name || 'rocket').replace(/[^\w\-]+/g, '_').slice(0, 60);
+  const safe = rocketFileName(state.config, t);
   downloadBlob(await zip.generateAsync({ type: 'blob' }), `${safe}.ork`);
   showToast(t('toast.orkExported'));
 }

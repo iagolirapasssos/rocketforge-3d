@@ -2,7 +2,7 @@
  * Realistic render mode: studio lighting and reflections, soft shadows on the floor,
  * no grid. Also saves a high resolution PNG of the current 3D view.
  */
-import { state } from '../core/state.js';
+import { rocketFileName, state } from '../core/state.js';
 import { t } from '../i18n/index.js';
 import { downloadBlob } from '../io/download.js';
 import { showToast } from '../ui/modals.js';
@@ -78,7 +78,7 @@ export function saveRenderImage(scale = 3) {
   if (gfx.cpMarker) gfx.cpMarker.visible = markers[1];
   r.render(gfx.scene, gfx.camera);
   fetch(url).then(res => res.blob()).then(blob => {
-    const safe = (state.config.name || 'rocket').replace(/[^\w\-]+/g, '_').slice(0, 60);
+    const safe = rocketFileName(state.config, t);
     downloadBlob(blob, `${safe}_render.png`);
     showToast(t('toast.renderSaved'));
   });

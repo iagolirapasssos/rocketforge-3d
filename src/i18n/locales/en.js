@@ -16,6 +16,8 @@ export default {
   'header.analysisTitle': 'Component analysis (Barrowman) and range optimizer',
   'header.exportTitle': 'OpenRocket import/export, 3D printing and laser cutting',
   'header.language': 'Language',
+  'header.menu': 'Menu',
+  'common.close': 'Close',
   'menu.save': 'Save',
   'menu.open': 'Open',
 
@@ -76,6 +78,11 @@ export default {
   'comp.custom': '3D part',
   'comp.motor': 'Motor',
   'comp.env': 'Launch and weather',
+  'part.petBottle': 'PET bottle',
+  'part.fins': 'Fins',
+  'part.bottleNeck': 'Bottle neck',
+  'part.payload': 'Payload',
+  'part.boattail': 'Boattail',
   'common.disabled': 'disabled',
 
   // Flight preview

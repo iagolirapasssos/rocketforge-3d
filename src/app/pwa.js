@@ -15,7 +15,7 @@ function canUseServiceWorker() {
 }
 
 function isInstalled() {
-  return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  return !!globalThis.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true;
 }
 
 export async function initPWA() {
