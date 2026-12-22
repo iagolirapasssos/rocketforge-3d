@@ -524,10 +524,15 @@ export function clusterOffsets(comp) {
 }
 
 
+/** True for a body tube drawn and weighed as a PET bottle (Coca-Cola RefPET or a straight-walled bottle). */
+export function isPetBottle(comp) {
+  return comp?.type === 'bodytube' && (comp.style === 'refpet' || comp.style === 'petbottle');
+}
+
 /** Pressure vessel for water / CO2 rockets: the body tube styled as a PET bottle, or the last body tube. */
 export function findPressureVessel(layout) {
   const tubes = layout.items.filter(it => it.comp.type === 'bodytube');
-  return tubes.find(it => it.comp.style === 'refpet') || tubes[tubes.length - 1] || null;
+  return tubes.find(it => isPetBottle(it.comp)) || tubes[tubes.length - 1] || null;
 }
 
 /** Recovery devices (parachutes and streamers) that are switched on. */

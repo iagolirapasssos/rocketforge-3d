@@ -55,7 +55,7 @@ export function renderMotorPanel({ box, title }) {
       ${sliderHTML('in-pet-water', t('pet.water'), pet.waterPct, 5, 80, 1, '%')}
       ${sliderHTML('in-pet-psi', t('pet.pressure'), pet.pressurePSI, 10, 200, 1, 'PSI')}
       ${sliderHTML('in-pet-noz', t('pet.nozzle'), pet.nozzleMm, 4, 40, 0.5, 'mm')}
-      ${sliderHTML('in-pet-dry', t('pet.dryMass'), pet.dryMassG, 20, 1000, 1, 'g')}
+      ${sliderHTML('in-pet-dry', t('pet.dryMass'), pet.dryMassG, 5, 1000, 1, 'g')}
       ${highPsiWarn}`;
   } else {
     body = `
@@ -75,7 +75,7 @@ export function renderMotorPanel({ box, title }) {
       </div>
       ${sliderHTML('in-pet-vol', t('pet.bottleVolume'), pet.volumeL, 0.5, 20.0, 0.01, 'L')}
       ${sliderHTML('in-pet-noz', t('pet.nozzle'), pet.nozzleMm, 4, 40, 0.5, 'mm')}
-      ${sliderHTML('in-pet-dry', t('pet.dryMass'), pet.dryMassG, 20, 1000, 1, 'g')}
+      ${sliderHTML('in-pet-dry', t('pet.dryMass'), pet.dryMassG, 5, 1000, 1, 'g')}
       ${highPsiWarn}`;
   }
   box.innerHTML = `

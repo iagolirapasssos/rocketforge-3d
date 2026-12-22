@@ -24,7 +24,9 @@ The interface is in **English** (default), **Português** and **Español**.
   (classes A to O) with their measured thrust curves. Filter by class, maker and diameter, see a
   flight prediction before you choose, and import your own RASP `.eng` files.
 - **Water and vinegar rockets.** PET bottle rockets powered by water and compressed air, or by the
-  CO2 from vinegar and baking soda.
+  CO2 from vinegar and baking soda. The examples use real-world parts: 2 L bottles of about 48 g
+  with 0.3 mm walls, light plastic fins on a skirt over the bottle neck and about 50 g of nose
+  weight, as in the MOBFOG (Brazilian rocket olympiad) guide.
 - **Physics.** Barrowman center of pressure, center of gravity, stability in calibers, ISA
   atmosphere, OpenRocket's drag method (skin friction, pressure, base, fins, tube fins, lugs and
   rail buttons) and an RK4 flight simulation with launch rod, wind, staging, boosters and

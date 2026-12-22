@@ -11,7 +11,11 @@ import { computeRocketPhysics } from '../physics/rocket-physics.js';
 export function updateTopHUD() {
   computeRocketPhysics();
   const a = state.aeroMetrics;
-  document.getElementById('hud-mass').textContent = `${a.totalMassWet.toFixed(0)}g`;
+  // Water and vinegar rockets show the empty rocket: the liquid is propellant, not structure
+  const liquid = state.config.propulsionMode === 'pet' || state.config.propulsionMode === 'vinegar';
+  document.getElementById('hud-mass').textContent = `${(liquid ? a.totalMassDry : a.totalMassWet).toFixed(0)}g`;
+  const massLabel = document.getElementById('hud-mass-label');
+  if (massLabel) massLabel.textContent = t(liquid ? 'hud.massEmpty' : 'hud.mass');
   document.getElementById('hud-cg').textContent = `${a.cgRef.toFixed(1)} cm`;
   document.getElementById('hud-cp').textContent = `${a.cp.toFixed(1)} cm`;
   document.getElementById('rocket-len-badge').textContent = `${a.totalLength.toFixed(1)} cm`;

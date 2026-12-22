@@ -8,7 +8,7 @@
  */
 import { state } from '../core/state.js';
 import {
-  CLUSTER_COUNTS, findPressureVessel, layoutRocket, motorMounts, RING_TYPES,
+  CLUSTER_COUNTS, findPressureVessel, isPetBottle, layoutRocket, motorMounts, RING_TYPES,
 } from '../core/components.js';
 import { shapeRadius, transitionRadiusAt, defaultShapeParameter } from '../core/shapes.js';
 import { MATERIALS } from '../data/materials.js';
@@ -147,8 +147,11 @@ function ownMass(e, cfg, isVessel) {
       const r = e.aftD / 2;
       if (isVessel) {
         const pet = cfg.pet;
-        const mass = Math.max(30, pet.dryMassG * (c.style === 'refpet' ? 1.0 : Math.max(0.5, pet.volumeL / 2.0)));
-        return { mass, cg: x0 + L * (c.style === 'refpet' ? 0.54 : 0.5), wet: 2 * Math.PI * r * L };
+        // A bottle weighs what the user set (a 2 L soda bottle is about 45 to 50 g); a plain tube used as
+        // the vessel counts that mass per 2 L of volume (several bottles joined together).
+        const bottle = isPetBottle(c);
+        const mass = Math.max(5, pet.dryMassG * (bottle ? 1.0 : Math.max(0.5, pet.volumeL / 2.0)));
+        return { mass, cg: x0 + L * (bottle ? 0.54 : 0.5), wet: 2 * Math.PI * r * L };
       }
       const mass = tubeVolume(r, c.filled ? 0 : Math.max(0, r - t), L) * bulkDensity(c, 'kraft');
       return { mass, cg: x0 + L / 2, wet: 2 * Math.PI * r * L };

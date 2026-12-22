@@ -5,7 +5,7 @@
  * Each sample has a `phase` code: 'water' | 'co2' | 'thrust' | 'coast' | 'chute' | 'landed'.
  */
 import { state } from '../core/state.js';
-import { recoveryDevices, stageCount, walkComponents } from '../core/components.js';
+import { isPetBottle, recoveryDevices, stageCount, walkComponents } from '../core/components.js';
 import { getISA } from './atmosphere.js';
 import { burnedFraction, interpolateThrust } from './motor-thrust.js';
 import { analyzeStack, computeRocketPhysics, dragCoefficient, kinematicViscosity } from './rocket-physics.js';
@@ -142,7 +142,7 @@ export function runFlightSimulation(envOverride = null) {
     }
     return cache.get(key);
   };
-  const findVessel = (lay) => lay.items.find(it => it.comp.type === 'bodytube' && it.comp.style === 'refpet') || [...lay.items].reverse().find(it => it.comp.type === 'bodytube');
+  const findVessel = (lay) => lay.items.find(it => isPetBottle(it.comp)) || [...lay.items].reverse().find(it => it.comp.type === 'bodytube');
 
   // Recovery devices (with the stage they belong to)
   const podOf = podMap(cfg);

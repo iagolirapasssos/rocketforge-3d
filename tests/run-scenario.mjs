@@ -4,8 +4,8 @@ import { PRESETS } from '../src/data/presets.js';
 import { runFlightSimulation } from '../src/physics/flight-simulation.js';
 import { digest } from './scenarios.mjs';
 
-export function runScenario(s) {
-  const cfg = JSON.parse(JSON.stringify(PRESETS[s.preset]));
+export function runScenario(s, designs = PRESETS) {
+  const cfg = JSON.parse(JSON.stringify(designs[s.preset]));
   s.change(cfg);
   loadConfig(cfg);
   const sim = runFlightSimulation();

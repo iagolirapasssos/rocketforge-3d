@@ -7,7 +7,7 @@ import { refreshAll } from '../app/controller.js';
 import { rocketName, state } from '../core/state.js';
 import {
   AXIAL_TYPES, COMPONENT_META, EXTERNAL_TYPES, INTERNAL_TYPES,
-  addComponent, addStage, canHoldChildren, duplicateComponent, findComponent, findParentContainer, moveComponent, removeComponent, stageCount,
+  addComponent, addStage, canHoldChildren, duplicateComponent, findComponent, findParentContainer, isPetBottle, moveComponent, removeComponent, stageCount,
 } from '../core/components.js';
 import { canRedo, canUndo, discardLastHistory, pushHistory, redo, undo } from '../core/history.js';
 import { getMotor } from '../data/motors.js';
@@ -30,7 +30,7 @@ function subtitle(c) {
   const cfg = state.config;
   switch (c.type) {
     case 'nosecone': return `${c.length} cm · ${t(`profile.${c.profile}`)}${c.ballast ? ` · ${c.ballast} g` : ''}`;
-    case 'bodytube': return c.style === 'refpet' ? t('tree.petBottle', { v: cfg.pet.volumeL }) : `${c.length} × Ø${c.diameter} cm`;
+    case 'bodytube': return isPetBottle(c) ? t('tree.petBottle', { v: cfg.pet.volumeL }) : `${c.length} × Ø${c.diameter} cm`;
     case 'transition': return `${c.length} cm · Ø→${c.aftDiameter} cm`;
     case 'finset': return `${c.count}× · ${t(`finmode.${c.mode}`)}`;
     case 'launchlug': return `${c.length} cm · Ø${c.diameter} cm`;

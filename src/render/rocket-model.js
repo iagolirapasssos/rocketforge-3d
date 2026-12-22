@@ -181,6 +181,16 @@ function buildBody(it, group, ctx) {
       const labelGeo = new THREE.CylinderGeometry(R * 0.975, R * 0.925, Lb * 0.23, 40, 1, true);
       labelGeo.translate(0, y0 + Lb * 0.70, 0);
       group.add(tag(new THREE.Mesh(labelGeo, new THREE.MeshPhysicalMaterial({ color: 0xdc2626, roughness: 0.22, clearcoat: 0.7, side: THREE.DoubleSide })), c.id, { decoration: true }));
+    } else if (c.style === 'petbottle') {
+      // Straight-walled PET bottle, mouth down: rounded shoulder at the aft end, flat base at the top
+      const R = r1, y0 = yAft;
+      const pts = [[0.3, 0], [0.62, 0.03], [0.93, 0.1], [1.0, 0.16], [1.0, 0.95], [0.96, 0.99], [0.75, 1]]
+        .map(([k, f]) => new THREE.Vector2(R * k, y0 + L * f));
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: new THREE.Color(c.color), roughness: 0.08, metalness: 0.04, clearcoat: 1.0,
+        transparent: true, opacity: cutaway ? 0.2 : 0.42, depthWrite: false, side: THREE.DoubleSide,
+      });
+      group.add(tag(new THREE.Mesh(new THREE.LatheGeometry(pts, 48), mat), c.id));
     } else {
       const geo = new THREE.CylinderGeometry(r1, r1, L, 40, 1, false);
       geo.translate(0, yAft + L / 2, 0);
