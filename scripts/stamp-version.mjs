@@ -19,5 +19,8 @@ function rewrite(path, pattern, replacement) {
 rewrite('src/version.js', /APP_VERSION = '[^']*'/, `APP_VERSION = '${version}'`);
 rewrite('index.html', /\?v=[\w.-]+/g, `?v=${version}`);
 rewrite('manifest.webmanifest', /"version": "[^"]*"/, `"version": "${version}"`);
+const desktop = JSON.parse(readFileSync(file('desktop/package.json'), 'utf8'));
+desktop.version = version;
+writeFileSync(file('desktop/package.json'), JSON.stringify(desktop, null, 2) + '\n');
 buildServiceWorker(version);
-console.log(`Version ${version} stamped into src/version.js, index.html, manifest.webmanifest and sw.js.`);
+console.log(`Version ${version} stamped into src/version.js, index.html, manifest.webmanifest, desktop/package.json and sw.js.`);

@@ -49,6 +49,7 @@ const LOCAL_ASSETS = [
   "src/render/textures.js",
   "src/tailwind.config.js",
   "src/ui/component-tree.js",
+  "src/ui/downloads.js",
   "src/ui/fin-editor.js",
   "src/ui/form-controls.js",
   "src/ui/hud.js",

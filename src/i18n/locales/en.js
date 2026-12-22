@@ -373,6 +373,28 @@ export default {
   'finEditor.vertex': 'Point {n}: x = {x} cm, y = {y} cm',
   'finEditor.rootLine': 'Root line (glued to the body tube)',
 
+  // Downloads
+  'download.button': "Download app",
+  'download.buttonTitle': "Download the desktop app for Windows, macOS or Linux",
+  'download.title': "Download RocketForge 3D",
+  'download.subtitle': "Desktop app that works offline. Free for noncommercial use.",
+  'download.recommended': "For your computer",
+  'download.windows': "Windows",
+  'download.windowsSetup': "Installer (.exe)",
+  'download.windowsPortable': "Portable (.exe)",
+  'download.windowsNote': "Windows 10 or 11, 64-bit. If SmartScreen warns you, click \"More info\" and then \"Run anyway\".",
+  'download.mac': "macOS",
+  'download.macDmg': "Download (.dmg)",
+  'download.macNote': "Intel and Apple Silicon. The first time, right-click the app and choose \"Open\", because it is not signed by Apple.",
+  'download.linux': "Linux",
+  'download.linuxAppImage': "AppImage",
+  'download.linuxDeb': "Ubuntu / Debian / Mint (.deb)",
+  'download.linuxNote': "AppImage: make it executable (chmod +x) and open it. The .deb installs from the file manager or with \"sudo apt install ./file.deb\".",
+  'download.single': "Single HTML file",
+  'download.singleNote': "One file that opens in any browser, also inside an App Inventor or Kodular WebView.",
+  'download.singleButton': "Download .html",
+  'download.allVersions': "All versions and release notes",
+
   // App install
   'pwa.install': 'Install app',
   'pwa.installTitle': 'Install RocketForge 3D on this device. It also works offline.',

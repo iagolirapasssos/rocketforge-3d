@@ -72,6 +72,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -97,3 +99,63 @@ jobs:
           cp dist/rocketforge-3d.html "rocketforge-3d-${TAG}.html"
           gh release create "$TAG" "rocketforge-3d-${TAG}.html" --target "$GITHUB_SHA" \
             --title "RocketForge 3D ${TAG}" --generate-notes
+
+  desktop:
+    # Builds the desktop apps and attaches them to the release (skipped when already attached).
+    needs: release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: --win
+            files: RocketForge-3D-Windows-Setup.exe RocketForge-3D-Windows-Portable.exe
+          - os: macos-latest
+            target: --mac
+            files: RocketForge-3D-macOS.dmg
+          - os: ubuntu-latest
+            target: --linux
+            files: RocketForge-3D-Linux.AppImage RocketForge-3D-Linux.deb
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release.outputs.tag }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check whether these files are already attached
+        id: check
+        run: |
+          have=$(gh release view "$TAG" --json assets -q '.assets[].name' || true)
+          missing=false
+          for f in ${{ matrix.files }}; do echo "$have" | grep -qx "$f" || missing=true; done
+          echo "missing=$missing" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.missing == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install
+        if: steps.check.outputs.missing == 'true'
+        run: |
+          npm ci
+          cd desktop && npm install --no-audit --no-fund
+      - name: Prepare the offline app
+        if: steps.check.outputs.missing == 'true'
+        run: cd desktop && npm run prepare-app
+      - name: Start the app and check for errors (Linux)
+        if: steps.check.outputs.missing == 'true' && runner.os == 'Linux'
+        run: cd desktop && RF_SMOKE=1 xvfb-run -a npx electron . --no-sandbox
+      - name: Build
+        if: steps.check.outputs.missing == 'true'
+        run: cd desktop && npx electron-builder ${{ matrix.target }} --publish never
+      - name: Attach to the release
+        if: steps.check.outputs.missing == 'true'
+        run: |
+          cd desktop/release
+          gh release upload "$TAG" ${{ matrix.files }} --clobber

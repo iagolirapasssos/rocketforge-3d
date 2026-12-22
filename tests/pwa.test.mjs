@@ -42,3 +42,16 @@ test('the manifest makes the app installable', () => {
   for (const icon of manifest.icons) assert.ok(existsSync(join(root, icon.src)), icon.src);
   assert.match(read('index.html'), /<link rel="manifest"/);
 });
+
+test('the desktop app has the same version and builds the files the download window links to', async () => {
+  const desktop = JSON.parse(read('desktop/package.json'));
+  assert.equal(desktop.version, pkg.version);
+  const { DESKTOP_DOWNLOADS } = await import('../src/ui/downloads.js');
+  const names = DESKTOP_DOWNLOADS.flatMap(d => d.files.map(f => f.file)).sort();
+  const b = desktop.build;
+  const built = [
+    b.nsis.artifactName, b.portable.artifactName, b.mac.artifactName,
+    b.linux.artifactName.replace('${ext}', 'AppImage'), b.linux.artifactName.replace('${ext}', 'deb'),
+  ].map(n => n.replace('${ext}', n.includes('macOS') ? 'dmg' : 'exe')).sort();
+  assert.deepEqual(names, built);
+});

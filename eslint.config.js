@@ -39,6 +39,14 @@ export default [
     rules: { 'no-undef': 'error', 'no-unused-vars': 'warn' },
   },
   {
+    files: ['desktop/*.cjs'],
+    languageOptions: {
+      ecmaVersion: 2022, sourceType: 'commonjs',
+      globals: { require: 'readonly', exports: 'writable', __dirname: 'readonly', process: 'readonly', console: 'readonly', setTimeout: 'readonly' },
+    },
+    rules: { 'no-undef': 'error', 'no-unused-vars': 'warn' },
+  },
+  {
     files: ['tests/**/*.mjs', 'scripts/**/*.mjs'],
     languageOptions: { ecmaVersion: 2022, sourceType: 'module', globals: { process: 'readonly', console: 'readonly' } },
   },

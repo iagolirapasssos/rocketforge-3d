@@ -1,0 +1,93 @@
+{
+  "name": "rocketforge-3d-desktop",
+  "productName": "RocketForge 3D",
+  "version": "2.0.0",
+  "description": "RocketForge 3D desktop app: rocket designer and flight simulator.",
+  "author": "Francisco Iago Lira Passos",
+  "license": "SEE LICENSE IN LICENSE",
+  "homepage": "https://github.com/iagolirapasssos/rocketforge-3d",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "prepare-app": "node ../scripts/build-desktop.mjs",
+    "start": "npm run prepare-app && electron .",
+    "dist": "npm run prepare-app && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "io.github.iagolirapasssos.rocketforge3d",
+    "productName": "RocketForge 3D",
+    "copyright": "Copyright (c) 2026 Francisco Iago Lira Passos",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.cjs",
+      "app/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "../COMMERCIAL-LICENSE.md",
+        "to": "COMMERCIAL-LICENSE.md"
+      },
+      {
+        "from": "../THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      }
+    ],
+    "icon": "app/icons/icon-512.png",
+    "afterPack": "./adhoc-sign.cjs",
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "app/icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "RocketForge-3D-Windows-Setup.${ext}",
+      "license": "../LICENSE"
+    },
+    "portable": {
+      "artifactName": "RocketForge-3D-Windows-Portable.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "identity": null,
+      "artifactName": "RocketForge-3D-macOS.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Education",
+      "maintainer": "Francisco Iago Lira Passos <4522963+iagolirapasssos@users.noreply.github.com>",
+      "synopsis": "Rocket designer and flight simulator",
+      "artifactName": "RocketForge-3D-Linux.${ext}"
+    },
+    "publish": null
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/iagolirapasssos/rocketforge-3d.git"
+  }
+}
