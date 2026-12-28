@@ -11,7 +11,7 @@ import { advancedHTML, bindAdvanced, bindLook, bindName, bindQuickAdd, lookHTML,
 export function renderBodyTubePanel({ box, title, comp }) {
   setTitle(title, 'bodytube', t('comp.bodytube'));
   // A PET bottle used as the pressure vessel weighs what the user set, not what its wall gives
-  const bottleMass = isPetBottle(comp) && state.config.propulsionMode !== 'solid' && state.config.pet;
+  const bottleMass = (isPetBottle(comp) || comp.kit?.vessel) && state.config.propulsionMode !== 'solid' && state.config.pet;
   box.innerHTML = `
     ${nameHTML(comp)}
     ${selectHTML('in-tube-style', t('insp.tubeStyle'), comp.style || 'tube', [
@@ -19,7 +19,7 @@ export function renderBodyTubePanel({ box, title, comp }) {
       { v: 'petbottle', l: t('insp.stylePetBottle') },
       { v: 'refpet', l: t('insp.styleRefpet') },
     ])}
-    ${sliderHTML('in-tube-len', t('insp.length'), comp.length, 2, 200, 0.5, 'cm')}
+    ${sliderHTML('in-tube-len', t('insp.length'), comp.length, 2, 200, 0.1, 'cm')}
     ${toggleHTML('in-tube-auto', t('insp.autoDiameterTube'), !!comp.autoDiameter)}
     ${comp.autoDiameter ? '' : sliderHTML('in-tube-dia', t('insp.outerDiameter'), comp.diameter, 0.3, 30, 0.1, 'cm')}
     ${sliderHTML('in-tube-wall', t('insp.wallThickness'), comp.wallThickness, 0.05, 10, 0.05, 'mm')}
@@ -31,9 +31,9 @@ export function renderBodyTubePanel({ box, title, comp }) {
     ${advancedHTML(comp)}`;
   bindName(comp);
   bindInput('in-tube-style', comp, 'style', '', { rerender: true });
-  bindInput('in-tube-len', comp, 'length', 'cm');
-  bindInput('in-tube-dia', comp, 'diameter', 'cm');
-  bindInput('in-tube-wall', comp, 'wallThickness', 'mm');
+  bindInput('in-tube-len', comp, 'length', 'cm', { rerender: !!bottleMass });
+  bindInput('in-tube-dia', comp, 'diameter', 'cm', { rerender: !!bottleMass });
+  bindInput('in-tube-wall', comp, 'wallThickness', 'mm', { rerender: !!bottleMass });
   if (bottleMass) bindInput('in-tube-bottle-mass', state.config.pet, 'dryMassG', 'g');
   bindInput('in-tube-auto', comp, 'autoDiameter', '', { rerender: true });
   bindInput('in-tube-mount', comp, 'motorMount', '', { rerender: true });

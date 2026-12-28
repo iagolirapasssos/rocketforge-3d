@@ -1,12 +1,12 @@
 /**
- * Auto-stabilization (nose ballast) and range optimizer (sweeps launch angle and water fraction).
+ * Buttons for auto-stabilization (nose ballast) and for the range optimizer (src/physics/flight-optimizer.js).
  */
 import { refreshAll, syncSimControls } from '../app/controller.js';
 import { getNoseCone } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
 import { state } from '../core/state.js';
 import { t } from '../i18n/index.js';
-import { runFlightSimulation } from '../physics/flight-simulation.js';
+import { optimizeRange } from '../physics/flight-optimizer.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { showToast } from './modals.js';
 
@@ -24,22 +24,13 @@ export function autoStabilize() {
 }
 
 export function runOptimizer() {
-  const isLiquid = state.config.propulsionMode !== 'solid';
-  const wfs = isLiquid ? [28, 34, 37, 42, 46] : [state.config.pet.waterPct];
-  let best = { range: 0, angle: 42, wf: state.config.pet.waterPct };
   pushHistory();
-  for (const wf of wfs) {
-    state.config.pet.waterPct = wf;
-    for (let ang = 28; ang <= 52; ang += 2) {
-      const res = runFlightSimulation({ ...state.config.env, elevationAngle: ang });
-      if (res.simSummary.range > best.range) best = { range: res.simSummary.range, angle: ang, wf };
-    }
-  }
-  state.config.pet.waterPct = best.wf;
-  state.config.env.elevationAngle = best.angle;
+  const r = optimizeRange();
   syncSimControls();
   refreshAll();
-  document.getElementById('optimizer-result').innerHTML = isLiquid
-    ? t('optimizer.resultLiquid', { range: best.range.toFixed(1), angle: best.angle, wf: best.wf })
-    : t('optimizer.result', { range: best.range.toFixed(1), angle: best.angle });
+  const figures = { before: r.before.range.toFixed(1), range: r.after.range.toFixed(1), angle: r.angle, wf: r.liquidPct, ml: r.vinegarML, g: r.bakingSodaG };
+  const { propulsionMode } = state.config;
+  const text = propulsionMode === 'solid' ? t('optimizer.result', figures) : propulsionMode === 'pet' ? t('optimizer.resultLiquid', figures) : t('optimizer.resultVinegar', figures);
+  document.getElementById('optimizer-result').textContent = text;
+  showToast(text);
 }

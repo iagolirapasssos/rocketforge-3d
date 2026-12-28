@@ -72,7 +72,7 @@ function measure(d) {
 }
 const stabilityOf = (d) => measure(d)?.stabilityRef ?? -9;
 
-const shape = (cfg) => JSON.stringify(cfg.components, (k, v) => (k === 'id' || k === 'pid' ? undefined : v));
+const shape = (cfg, skip = ['id', 'pid']) => JSON.stringify(cfg.components, (k, v) => (skip.includes(k) ? undefined : v));
 
 function refresh({ from = null } = {}) {
   if (!exists(selected)) selected = null;
@@ -83,7 +83,8 @@ function refresh({ from = null } = {}) {
     if (state.config.workbench && state.config.propulsionMode === cfg.propulsionMode) cfg.env = state.config.env;
     state.config = migrateConfig(cfg);
     built = shape(state.config);
-    state.selectedComp = cfg.components[0].id;
+    // The propulsion, launch and rocket panels stay open when going back to the editor.
+    if (!['motor', 'env', 'rocket'].includes(state.selectedComp)) state.selectedComp = cfg.components[0].id;
     metrics = { ...computeRocketPhysics() };
     if (!model.issues(doc).length) flight = runFlightSimulation().simSummary;
     updateTopHUD();
@@ -102,11 +103,25 @@ function refresh({ from = null } = {}) {
 
 function resetTo(d) { doc = d; undoList = []; redoList = []; selected = null; brush = null; cutting = null; }
 
+/** True while the parts of the design are the ones the bench document makes (settings may differ). */
+function sameBuild(wb) {
+  const { config } = state;
+  const skip = ['id', 'pid', ...(config.benchUpgraded ? ['kit', 'overrideMass', 'overrideCG'] : [])];
+  const cfg = model.compile(wb);
+  return !!cfg && (cfg.propulsionMode === 'solid') === (config.propulsionMode === 'solid')
+    // Files saved by version 2.3.0 kept the masses in another way.
+    && shape(migrateConfig(cfg), skip) === shape(config, skip);
+}
+
 /** Called by the Workbench tab: goes on with the current rocket or asks what to build. */
 export function openWorkbenchTab() {
   if (active) return;
   const wb = state.config.workbench;
-  if (wb && (!doc || shape(state.config) === built)) { if (!doc) resetTo(JSON.parse(JSON.stringify(wb))); switchMode('bench'); return; }
+  if (wb && sameBuild(wb)) {
+    if (!doc || shape(state.config) !== built) resetTo(JSON.parse(JSON.stringify(wb)));
+    model.keepTuning(doc, state.config);
+    switchMode('bench'); return;
+  }
   openNewRocket();
 }
 

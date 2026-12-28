@@ -70,8 +70,18 @@ export function updateFlightPreview() {
   document.getElementById('preview-vmax').textContent = `${s.maxVel.toFixed(1)} m/s`;
   document.getElementById('preview-vrod').textContent = `${s.rodExitVel.toFixed(1)} m/s`;
 
+  // The same figures next to the propulsion sliders.
+  const near = document.getElementById('motor-flight');
+  if (near) near.innerHTML = flightLineHTML(s);
+
   document.getElementById('sim-sum-range').textContent = `${s.range.toFixed(1)} m`;
   document.getElementById('sim-sum-apogee').textContent = `${s.apogeeAlt.toFixed(1)} m`;
   document.getElementById('sim-sum-vmax').textContent = `${s.maxVel.toFixed(1)} m/s`;
   document.getElementById('sim-sum-time').textContent = `${s.flightTime.toFixed(2)} s`;
+}
+
+/** Range, apogee and top speed in one line (propulsion panel). */
+export function flightLineHTML(s) {
+  const item = (key, value) => `<div><span class="text-slate-500 text-[9px] block uppercase">${t(key)}</span><span class="font-bold text-emerald-300">${value}</span></div>`;
+  return item('preview.range', `${s.range.toFixed(1)} m`) + item('preview.apogee', `${s.apogeeAlt.toFixed(1)} m`) + item('preview.maxVel', `${s.maxVel.toFixed(1)} m/s`);
 }

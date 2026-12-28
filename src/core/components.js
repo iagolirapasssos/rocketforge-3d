@@ -12,6 +12,7 @@
  * Child positions follow OpenRocket: `positionRef` is 'top' | 'middle' | 'bottom' | 'absolute'
  * and a positive `offset` always moves the part toward the tail.
  */
+import { upgradeBenchPart } from './bench-parts.js';
 
 export const FORMAT_VERSION = 3;
 
@@ -532,7 +533,7 @@ export function isPetBottle(comp) {
 /** Pressure vessel for water / CO2 rockets: the body tube styled as a PET bottle, or the last body tube. */
 export function findPressureVessel(layout) {
   const tubes = layout.items.filter(it => it.comp.type === 'bodytube');
-  return tubes.find(it => isPetBottle(it.comp)) || tubes[tubes.length - 1] || null;
+  return tubes.find(it => it.comp.kit?.vessel) || tubes.find(it => isPetBottle(it.comp)) || tubes[tubes.length - 1] || null;
 }
 
 /** Recovery devices (parachutes and streamers) that are switched on. */
@@ -564,6 +565,7 @@ export function migrateConfig(cfg) {
     });
   }
   cfg.formatVersion = FORMAT_VERSION;
+  walkComponents(cfg, (c) => { if (upgradeBenchPart(c, cfg.pet)) cfg.benchUpgraded = true; });
   cfg.stages = cfg.stages || [{ name: '', separationEvent: 'ejection', separationDelay: 0 }];
   return cfg;
 }

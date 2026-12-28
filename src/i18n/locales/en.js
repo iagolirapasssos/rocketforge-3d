@@ -317,6 +317,9 @@ export default {
   'pet.bakingSoda': 'Baking soda',
   'pet.calc200': 'Calculate mix for 200 PSI',
   'pet.bottleVolume': 'Bottle volume',
+  'pet.sodaLeftOver': 'This vinegar only reacts with {g} g of baking soda. The rest does nothing.',
+  'pet.bestFlight': 'Find the longest flight',
+  'pet.bestFlightHint': 'Tries launch angles and amounts of liquid. It keeps the bottle, the nozzle and a safe pressure.',
 
   // Telemetry
   'tele.title': 'Flight telemetry and analysis (RK4)',
@@ -351,11 +354,12 @@ export default {
   'analysis.component': 'Component',
   'analysis.mass': 'Mass (g)',
   'optimizer.title': 'Automatic range optimizer (RK4 sweep)',
-  'optimizer.subtitle': 'Simulates angles from 28° to 52° and liquid fractions to find and apply the longest range.',
+  'optimizer.subtitle': 'Simulates launch angles and amounts of liquid to find and apply the longest range, without raising the pressure above what is set (or 120 PSI).',
   'optimizer.run': 'Optimize now',
   'optimizer.idle': 'Click "Optimize now" to start the sweep.',
   'optimizer.result': 'Best range: {range} m at {angle}°. Applied.',
-  'optimizer.resultLiquid': 'Best range: {range} m at {angle}° with {wf}% liquid. Applied.',
+  'optimizer.resultLiquid': 'Range went from {before} to {range} m: {angle}° and {wf}% water.',
+  'optimizer.resultVinegar': 'Range went from {before} to {range} m: {angle}°, {ml} mL of vinegar and {g} g of baking soda.',
 
   // Export
   'export.title': 'OpenRocket (.ork) and digital fabrication (real scale 1:1 mm)',

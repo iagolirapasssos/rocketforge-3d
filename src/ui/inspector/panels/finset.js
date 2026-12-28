@@ -46,7 +46,8 @@ export function renderFinSetPanel({ box, title, comp }) {
   bindInput('in-fin-cross', comp, 'crossSection');
   bindInput('in-fin-cant', comp, 'cant', '°');
   bindInput('in-fin-fillet', comp, 'filletRadius', 'cm');
-  bindInput('in-fin-tabh', comp, 'tabHeight', 'cm', { rerender: true });
+  // A tab needs a length to exist: start with half of the root.
+  bindInput('in-fin-tabh', comp, 'tabHeight', 'cm', { rerender: true, onChange: () => { if (!(comp.tabLength > 0)) comp.tabLength = +(g.rootChord / 2).toFixed(1); } });
   bindInput('in-fin-tabl', comp, 'tabLength', 'cm');
   bindInput('in-fin-tabo', comp, 'tabOffset', 'cm');
   document.querySelectorAll('[data-finmode]').forEach(btn => btn.addEventListener('click', () => {

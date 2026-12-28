@@ -26,7 +26,7 @@ function fieldsHTML(comp, fields) {
     if (opt(f).when && !opt(f).when(comp)) return '';
     const id = `in-${f[1]}`;
     switch (f[0]) {
-      case 'slider': return sliderHTML(id, t(f[2]), comp[f[1]] ?? 0, f[3], f[4], f[5], f[6]);
+      case 'slider': return sliderHTML(id, t(f[2]), comp[f[1]] ?? (f[1] === 'count' ? 1 : 0), f[3], f[4], f[5], f[6]);
       case 'select': return selectHTML(id, t(f[2]), comp[f[1]], f[3].map(([v, l]) => ({ v, l: t(l) })));
       case 'toggle': return toggleHTML(id, t(f[2]), !!comp[f[1]]);
       case 'section': return sectionHTML(t(f[1]));

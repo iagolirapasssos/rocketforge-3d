@@ -6,11 +6,23 @@ import { findMotorMount, walkComponents } from '../../../core/components.js';
 import { state } from '../../../core/state.js';
 import { getMotor, motorDelays } from '../../../data/motors.js';
 import { t } from '../../../i18n/index.js';
-import { calculateIdealVinegarFor200PSI } from '../../../physics/propellant-chemistry.js';
+import { bakingSodaForVinegar, calculateIdealVinegarFor200PSI } from '../../../physics/propellant-chemistry.js';
 import { bindInput, selectHTML, sliderHTML } from '../../form-controls.js';
 import { openMotorPicker, drawThrustCurve } from '../../motor-picker.js';
+import { flightLineHTML } from '../../hud.js';
 import { showToast } from '../../modals.js';
+import { runOptimizer } from '../../optimizer.js';
 import { change, setTitle } from '../common.js';
+
+/** What the sliders do to the flight, and the button that looks for the longest one. */
+function flightHTML() {
+  return `
+    <div class="bg-space-950 border border-emerald-500/35 rounded-xl p-2.5 space-y-2">
+      <div id="motor-flight" class="grid grid-cols-3 gap-1 font-mono text-[11px]">${state.simSummary.range != null ? flightLineHTML(state.simSummary) : ''}</div>
+      <button id="btn-best-flight" class="btn-ui btn-emerald w-full"><span class="ms ms-sm">auto_awesome</span>${t('pet.bestFlight')}</button>
+      <p class="text-[10px] text-slate-400">${t('pet.bestFlightHint')}</p>
+    </div>`;
+}
 
 export function renderMotorPanel({ box, title }) {
   const cfg = state.config;
@@ -71,6 +83,7 @@ export function renderMotorPanel({ box, title }) {
         ])}
         ${sliderHTML('in-vin-ml', t('pet.vinegar'), pet.vinegarML, 100, 4000, 10, 'mL')}
         ${sliderHTML('in-vin-bic', t('pet.bakingSoda'), pet.bakingSodaG, 5, 500, 1, 'g')}
+        ${pet.bakingSodaG > bakingSodaForVinegar(pet) + 1 ? `<p class="text-[11px] text-amber-200">${t('pet.sodaLeftOver', { g: bakingSodaForVinegar(pet).toFixed(0) })}</p>` : ''}
         <button id="btn-calc-200psi" class="btn-ui btn-primary w-full"><span class="ms ms-sm">calculate</span>${t('pet.calc200')}</button>
       </div>
       ${sliderHTML('in-pet-vol', t('pet.bottleVolume'), pet.volumeL, 0.5, 20.0, 0.01, 'L')}
@@ -84,7 +97,8 @@ export function renderMotorPanel({ box, title }) {
       { v: 'pet', l: t('propulsion.pet') },
       { v: 'vinegar', l: t('propulsion.vinegar') },
     ])}
-    ${body}`;
+    ${body}
+    ${mode === 'solid' ? '' : flightHTML()}`;
 
   bindInput('in-prop-mode', cfg, 'propulsionMode', '', { rerender: true });
   if (mode === 'solid') {
@@ -100,6 +114,7 @@ export function renderMotorPanel({ box, title }) {
       importEngFile(e);
     });
   } else {
+    document.getElementById('btn-best-flight').addEventListener('click', runOptimizer);
     bindInput('in-pet-vol', pet, 'volumeL', 'L');
     bindInput('in-pet-noz', pet, 'nozzleMm', 'mm');
     bindInput('in-pet-dry', pet, 'dryMassG', 'g');

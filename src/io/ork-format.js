@@ -9,9 +9,10 @@
  * Units: OpenRocket uses meters, kilograms and degrees; RocketForge uses cm, mm (thickness) and g.
  * This module has no UI code: it needs only DOMParser and XMLSerializer (browser, or jsdom in tests).
  */
-import { createComponent, layoutRocket, findMotorMount, walkComponents, FORMAT_VERSION, CLUSTER_COUNTS } from '../core/components.js';
+import { createComponent, layoutRocket, findMotorMount, findPressureVessel, walkComponents, FORMAT_VERSION, CLUSTER_COUNTS } from '../core/components.js';
 import { MATERIALS } from '../data/materials.js';
 import { allMotors, getMotor, registerEmbeddedMotors } from '../data/motors.js';
+import { analyzeStack } from '../physics/rocket-physics.js';
 
 /* ------------------------------------------------------------------ */
 /* Tag maps                                                            */
@@ -779,7 +780,38 @@ function simulationXml(cfg, configId) {
 }
 
 /** Converts a RocketForge design to rocket.ork XML. Returns { xml, files }. */
-export function buildOrk(cfg) {
+/** OpenRocket has no weighed parts: a workbench part goes out with its mass and CG as overrides. */
+function withBenchMasses(cfg) {
+  let bench = false;
+  walkComponents(cfg, (c) => { if (c.kit?.mass != null) bench = true; });
+  if (!bench) return cfg;
+  const layout = layoutRocket(cfg);
+  const { parts } = analyzeStack(cfg, layout, { isVessel: cfg.propulsionMode === 'solid' ? null : findPressureVessel(layout) });
+  const byId = new Map(parts.filter(p => p.kind == null).map(p => [p.id, p]));
+  const starts = new Map();
+  const place = (items) => items.forEach(it => {
+    starts.set(it.comp.id, it.x0);
+    const kids = (list) => list.forEach(e => { if (e.pods) place(e.pods.items); kids(e.children || []); });
+    kids(it.children);
+  });
+  place(layout.items);
+  // Parts repeated in pods are listed with the mass of all of them.
+  const copy = (c, times = 1) => {
+    const o = { ...c };
+    if (c.children) o.children = c.children.map(k => copy(k, times));
+    if (c.components) o.components = c.components.map(k => copy(k, times * (c.count || 1)));
+    const p = c.kit?.mass != null ? byId.get(c.id) : null;
+    if (c.kit?.mass != null) {
+      o.overrideMass = c.overrideMass ?? (p ? p.mass / times : 0);
+      o.overrideCG = c.overrideCG ?? (p ? p.cg - starts.get(c.id) : c.length / 2);
+    }
+    return o;
+  };
+  return { ...cfg, components: cfg.components.map(c => copy(c)) };
+}
+
+export function buildOrk(design) {
+  const cfg = withBenchMasses(design);
   const layout = layoutRocket(cfg);
   const primaryComp = findMotorMount(layout).comp;
   const nStages = Math.max(1, ...cfg.components.map(c => (c.stage || 0) + 1));

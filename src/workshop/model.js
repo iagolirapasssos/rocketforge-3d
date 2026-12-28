@@ -9,14 +9,16 @@
  *   weights: [{ id, item, grams }], chute: { item, size } | null, guide: itemId | null,
  *   fix: itemId of the tape or glue in use,
  *   power: { kind: 'water' | 'vinegar' | 'motor' | null, waterPct, psi, motor, delay, spliced },
+ *   tuned: { bottle, pet, motor, finish } settings made in the editor that the bench has no tool for,
  * }
  *
  * A piece is a slice y0..y1 (cm) of the outline of its catalogue item. `flip` turns it upside down:
  * an uncut bottle is flipped, because rockets fly with the mouth down.
  * "s" is always the distance in cm from the nose end of the piece.
  */
+import { markBuilt } from '../core/bench-parts.js';
 import { shapeRadius } from '../core/shapes.js';
-import { getItem } from './catalog.js';
+import { CATALOG, getItem } from './catalog.js';
 
 let counter = 0;
 const uid = (p) => `${p}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
@@ -467,6 +469,8 @@ function compileStack(doc, ids, { isMain }) {
   }
   const fixItem = getItem(doc.fix);
   const seen = new Set();
+  // Every visible part weighs its own stretch of the piece; stretches hidden in a joint go with the next one.
+  const visible = new Map();
   const vesselId = isMain ? mainBottle(doc) : null;
 
   runs.forEach((run) => {
@@ -500,14 +504,11 @@ function compileStack(doc, ids, { isMain }) {
       const first = !seen.has(it.id);
       seen.add(it.id);
       if (it.id === vesselId && c.type === 'bodytube') { c.style = 'petbottle'; c.nameKey = 'part.petBottle'; }
-      // The whole mass of the piece sits on its first visible part.
-      const jointMass = first && it.joint ? fixItem.mass * info.rMax / 5 : 0;
-      const pm = first ? info.mass + finishMass(it.piece) + jointMass : 0;
-      c.overrideMass = +pm.toFixed(2);
-      c.overrideCG = first ? +(it.x + info.cg - sg.a).toFixed(2) : +(len / 2).toFixed(2);
       if (!c.nameKey && c.type === 'bodytube' && item.bottle && vesselId && it.x > lay.items.find(o => o.id === vesselId).x) c.nameKey = 'part.skirt';
       if (!c.nameKey && c.type !== 'nosecone') c.nameKey = `kit.${item.id}`;
-      c.kit = { pid: it.id, own: first, from: +(sg.a - it.x).toFixed(2), len, d1: sg.type === 'tube' ? d : c.type === 'nosecone' ? 0 : d1, d2: sg.type === 'tube' ? d : d2 };
+      if (!visible.has(it.id)) visible.set(it.id, []);
+      visible.get(it.id).push({ c, a: sg.a, b: sg.b, it });
+      c.kit = { pid: it.id, own: first, vessel: it.id === vesselId && c.type === 'bodytube', from: +(sg.a - it.x).toFixed(2), len, d1: sg.type === 'tube' ? d : c.type === 'nosecone' ? 0 : d1, d2: sg.type === 'tube' ? d : d2 };
       if (first) {
         c.kit.piece = { item: it.piece.item, y0: it.piece.y0, y1: it.piece.y1, flip: it.piece.flip, cap: it.piece.cap && !(it.id === vesselId), label: it.piece.label, finish: it.piece.finish };
         if (it.joint) c.kit.band = { fix: doc.fix, ...bandAt(lay.items, run.i, it.x) };
@@ -516,6 +517,23 @@ function compileStack(doc, ids, { isMain }) {
       where.push({ comp: c, a: sg.a, b: sg.b, pid: it.id, r: rRef, tube: sg.type === 'tube' });
     });
   });
+  for (const list of visible.values()) {
+    const { it } = list[0], { info, piece } = it;
+    list.forEach((v, i) => {
+      const s0 = i ? v.a - it.x : 0, s1 = i < list.length - 1 ? list[i + 1].a - it.x : info.L;
+      const y = (s) => (piece.flip ? piece.y0 + s : piece.y1 - s);
+      const cut = sliceMass(info.item, Math.min(y(s0), y(s1)), Math.max(y(s0), y(s1)));
+      const at = (h) => (piece.flip ? h - piece.y0 : piece.y1 - h) + it.x - v.a;
+      Object.assign(v.c.kit, { mass: +cut.mass.toFixed(3), cg: +at(cut.y).toFixed(3) });
+      if (i) return;
+      // The cap, the tape of the joint and the paint do not change with the plastic.
+      const cap = piece.cap && info.hasMouth ? CAP_MASS : 0;
+      const dress = finishMass(piece) + (it.joint ? fixItem.mass * info.rMax / 5 : 0);
+      const extra = cap + dress;
+      if (extra > 0) Object.assign(v.c.kit, { extra: +extra.toFixed(3), extraCg: +((cap * at(info.item.H) + dress * (it.x + info.cg - v.a)) / extra).toFixed(3) });
+    });
+    list.forEach(v => markBuilt(v.c));
+  }
   return { comps, where, lay };
 }
 
@@ -599,11 +617,11 @@ export function compile(doc) {
   if (!comps.length) return null;
   // The simulator needs a nose first and one body tube.
   if (comps[0].type !== 'nosecone') {
-    comps.unshift({ id: uid('nosecone'), type: 'nosecone', name: '', nameKey: 'kit.openFront', profile: 'conical', shapeParameter: 0, length: 0.05, diameter: comps[0].diameter || comps[0].foreDiameter, autoDiameter: false, wallThickness: 0.1, material: 'pet', color: '#e2e8f0', texture: 'auto', ballast: 0, overrideMass: 0, children: [], kit: { stub: true } });
+    comps.unshift({ id: uid('nosecone'), type: 'nosecone', name: '', nameKey: 'kit.openFront', profile: 'conical', shapeParameter: 0, length: 0.05, diameter: comps[0].diameter || comps[0].foreDiameter, autoDiameter: false, wallThickness: 0.1, material: 'pet', color: '#e2e8f0', texture: 'auto', ballast: 0, children: [], kit: { stub: true } });
   }
   if (!comps.some(c => c.type === 'bodytube')) {
     const last = comps[comps.length - 1];
-    comps.push({ id: uid('bodytube'), type: 'bodytube', name: '', nameKey: 'kit.openFront', length: 0.05, diameter: last.aftDiameter || last.diameter || last.foreDiameter, wallThickness: 0.1, material: 'pet', color: '#e2e8f0', texture: 'auto', style: 'tube', overrideMass: 0, children: [], kit: { stub: true } });
+    comps.push({ id: uid('bodytube'), type: 'bodytube', name: '', nameKey: 'kit.openFront', length: 0.05, diameter: last.aftDiameter || last.diameter || last.foreDiameter, wallThickness: 0.1, material: 'pet', color: '#e2e8f0', texture: 'auto', style: 'tube', children: [], kit: { stub: true } });
   }
   const segAt = (x, pid) => {
     const own = where.filter(w => !pid || w.pid === pid);
@@ -611,7 +629,8 @@ export function compile(doc) {
     return list.find(w => x >= w.a - 0.01 && x <= w.b + 0.01) || list.reduce((b, w) => (Math.abs((w.a + w.b) / 2 - x) < Math.abs((b.a + b.b) / 2 - x) ? w : b), list[0]);
   };
   const put = (seg, comp, x) => {
-    seg.comp.children.push({ name: '', positionRef: 'top', offset: +(x - seg.a).toFixed(2), ...comp, id: uid(comp.type) });
+    const child = { name: '', positionRef: 'top', offset: +(x - seg.a).toFixed(2), ...comp, id: uid(comp.type) };
+    seg.comp.children.push(child.kit ? markBuilt(child) : child);
   };
 
   for (const f of doc.fins) {
@@ -675,7 +694,7 @@ export function compile(doc) {
   const bottles = main ? doc.stack.filter(id => isPressureBottle(doc.pieces[id])) : [];
   const vol = main ? (pw.spliced ? bottles : [main]).reduce((v, id) => v + getItem(doc.pieces[id].item).vol, 0) : 2;
   const waterish = !solid;
-  return {
+  return applyTuning(doc, {
     formatVersion: 3, name: doc.name || '', nameKey: doc.name ? undefined : 'ws.myRocket',
     propulsionMode: solid ? 'solid' : pw.kind === 'vinegar' ? 'vinegar' : 'pet',
     finish: 'regular', components: comps,
@@ -688,7 +707,44 @@ export function compile(doc) {
     env: { elevationAngle: waterish ? 45 : 90, windSpeed: 0, rodLength: waterish ? 0.9 : 1.2, vacuum: false },
     stages: [{ name: '', separationEvent: 'ejection', separationDelay: 0 }],
     workbench: JSON.parse(JSON.stringify(doc)),
-  };
+  });
+}
+
+/** The bottle setup that editor settings such as volume and mass belong to. */
+const bottleKey = (doc) => { const id = mainBottle(doc); return id ? `${doc.pieces[id].item}|${!!doc.power.spliced}` : ''; };
+const PET_TUNING = ['volumeL', 'nozzleMm', 'dryMassG', 'vinegarAcidity', 'vinegarML', 'bakingSodaG'];
+
+/**
+ * Brings the propulsion and launch settings of a design changed in the editor back to its bench
+ * document, so going back to the workbench does not undo them. The parts must be the same.
+ */
+export function keepTuning(doc, cfg) {
+  const pw = doc.power;
+  if (cfg.propulsionMode !== 'solid') {
+    if (pw.kind !== 'water' && pw.kind !== 'vinegar') return;
+    pw.kind = cfg.propulsionMode === 'vinegar' ? 'vinegar' : 'water';
+    if (pw.kind === 'water') { pw.waterPct = cfg.pet.waterPct; pw.psi = cfg.pet.pressurePSI; }
+  } else if (pw.kind !== 'motor') return;
+  const known = CATALOG.some(i => i.motorId === cfg.motor.id);
+  if (pw.kind === 'motor') { if (known) pw.motor = cfg.motor.id; if (typeof cfg.motor.delay === 'number') pw.delay = cfg.motor.delay; }
+  delete doc.tuned;
+  const base = compile(doc);
+  const pet = Object.fromEntries(PET_TUNING.filter(k => cfg.pet[k] !== base.pet[k]).map(k => [k, cfg.pet[k]]));
+  const motor = Object.fromEntries(['id', 'delay', 'overhang'].filter(k => cfg.motor[k] !== base.motor[k]).map(k => [k, cfg.motor[k]]));
+  const tuned = { bottle: bottleKey(doc), pet, motor: { for: pw.motor, ...motor }, finish: cfg.finish };
+  if (Object.keys(pet).length || Object.keys(motor).length || cfg.finish !== base.finish) doc.tuned = tuned;
+  if (cfg.name) doc.name = cfg.name;
+}
+
+/** Applies the settings kept by keepTuning() while the bottle or the motor is still the same. */
+function applyTuning(doc, cfg) {
+  const { tuned } = doc;
+  if (!tuned) return cfg;
+  if (tuned.bottle === bottleKey(doc)) Object.assign(cfg.pet, tuned.pet);
+  const { for: motorId, ...motor } = tuned.motor || {};
+  if (motorId === doc.power.motor) Object.assign(cfg.motor, motor);
+  if (tuned.finish) cfg.finish = tuned.finish;
+  return cfg;
 }
 
 /** Motor tube glued inside the tail (or the tail tube itself when the motor fits snugly). */

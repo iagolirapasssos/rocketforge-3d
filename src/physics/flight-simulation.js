@@ -5,7 +5,7 @@
  * Each sample has a `phase` code: 'water' | 'co2' | 'thrust' | 'coast' | 'chute' | 'landed'.
  */
 import { state } from '../core/state.js';
-import { isPetBottle, recoveryDevices, stageCount, walkComponents } from '../core/components.js';
+import { findPressureVessel, recoveryDevices, stageCount, walkComponents } from '../core/components.js';
 import { getISA } from './atmosphere.js';
 import { burnedFraction, interpolateThrust } from './motor-thrust.js';
 import { analyzeStack, computeRocketPhysics, dragCoefficient, kinematicViscosity } from './rocket-physics.js';
@@ -135,14 +135,13 @@ export function runFlightSimulation(envOverride = null) {
     const key = `${lowestStage}|${boostersOn}`;
     if (!cache.has(key)) {
       const stages = new Set(Array.from({ length: lowestStage + 1 }, (_, i) => i));
-      const st = analyzeStack(cfg, layout, { stages, boosters: boostersOn, isVessel: isLiquid ? findVessel(layout) : null });
+      const st = analyzeStack(cfg, layout, { stages, boosters: boostersOn, isVessel: isLiquid ? findPressureVessel(layout) : null });
       let mass = 0, moment = 0, cn = 0, cnm = 0;
       for (const p of st.parts) { mass += p.mass; moment += p.mass * p.cg; cn += p.cn; cnm += p.cn * p.cp; }
       cache.set(key, { ...st, mass, moment, cn: Math.max(0.5, cn), cp: cn > 0 ? cnm / cn : 0 });
     }
     return cache.get(key);
   };
-  const findVessel = (lay) => lay.items.find(it => isPetBottle(it.comp)) || [...lay.items].reverse().find(it => it.comp.type === 'bodytube');
 
   // Recovery devices (with the stage they belong to)
   const podOf = podMap(cfg);

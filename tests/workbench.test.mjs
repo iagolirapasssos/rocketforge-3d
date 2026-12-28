@@ -136,3 +136,23 @@ test('a workbench rocket survives an OpenRocket .ork round trip', async () => {
     for (const k of ['totalLength', 'totalMassDry', 'cgDry', 'cp', 'CN_total']) assert.ok(Math.abs(after[k] - before[k]) <= Math.max(0.3, 0.02 * Math.abs(before[k])), `${id} ${k}: ${before[k]} -> ${after[k]}`);
   }
 });
+
+test('a project saved by version 2.3.0 keeps its mass, and the bottle mass now works', () => {
+  const doc = buildAll('pet2');
+  const cfg = m.compile(doc);
+  loadConfig(cfg);
+  const { parts } = computeRocketPhysics();
+  // 2.3.0 wrote the whole mass of a piece as an override of its first part.
+  for (const c of cfg.components) {
+    if (!c.kit.pid) continue;
+    const mates = cfg.components.filter(k => k.kit.pid === c.kit.pid);
+    c.overrideMass = c === mates[0] ? mates.reduce((s, k) => s + parts.find(p => p.id === k.id).mass, 0) : 0;
+    c.overrideCG = c.length / 2;
+  }
+  for (const c of cfg.components) for (const k of ['mass', 'cg', 'extra', 'extraCg', 'built', 'vessel']) delete c.kit[k];
+  const total = parts.reduce((s, p) => s + p.mass, 0);
+  loadConfig(cfg);
+  assert.ok(Math.abs(computeRocketPhysics().totalMassDry - total) < 0.05);
+  state.config.pet.dryMassG += 50;
+  assert.ok(Math.abs(computeRocketPhysics().totalMassDry - total - 50) < 0.05);
+});

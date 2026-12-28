@@ -54,6 +54,20 @@ bounding box). Projects saved with **Save** (`src/io/project.js`) include these 
   (apogee, motor delay or altitude) and landing. Phases: `water`, `co2`, `thrust`, `coast`,
   `chute`, `landed`.
 
+- `flight-optimizer.js`: looks for the launch angle and the amount of liquid with the longest range.
+
+### Workbench parts in the editor
+
+Parts that come from the workbench have a `kit` field with the mass they had on the bench and the
+settings they were built with (`src/core/bench-parts.js`). `rocket-physics.js` scales that mass by
+the length, diameter, wall and material set in the editor, and `rocket-model.js` draws the real
+object only while the part is still as it was built. The parts of the pressure bottle share
+`pet.dryMassG`, so the empty bottle mass of the propulsion panel is what the bottle weighs.
+`keepTuning()` in `src/workshop/model.js` carries propulsion settings back to the bench.
+
+`tests/editor-bench.test.mjs` opens the real panels on workbench rockets and moves every control:
+a new control that does nothing to the rocket makes it fail.
+
 ## Rendering
 
 - `scene.js`: three.js renderer, lights, environment maps; falls back to 2D when WebGL is off.
