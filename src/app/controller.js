@@ -68,7 +68,8 @@ export function switchMode(mode) {
     gfx.editorEnvGroup.visible = true; gfx.simEnvGroup.visible = false;
     gfx.scene.background = new THREE.Color(0x070b14);
     setEditorView(state.editorView);
-    rebuildRocketMesh();
+    // The workbench makes a new design each time: the tree and the inspector must point to it.
+    refreshAll();
     setEditorCamera('iso');
   } else if (mode === 'sim') {
     leftEditor.classList.add('!hidden');

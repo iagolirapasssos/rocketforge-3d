@@ -20,6 +20,20 @@ export function computeVinegarChemistry() {
   return { psi, waterPct: (Vliq / Vtot) * 100, nCO2, Vliq };
 }
 
+/** Baking soda (g) that uses up all the acid of the vinegar in the bottle; more than this does nothing. */
+export function bakingSodaForVinegar(pet) {
+  const Vliq = Math.min(pet.volumeL * 0.85, Math.max(0.1, pet.vinegarML / 1000));
+  return (Vliq * 1000 * (pet.vinegarAcidity / 100)) / 60.052 * 84.007;
+}
+
+/** Baking soda (g) that gives this pressure with the vinegar in the bottle, if there is acid for it. */
+export function bakingSodaForPressure(pet, psi) {
+  const Vliq = Math.min(pet.volumeL * 0.85, Math.max(0.1, pet.vinegarML / 1000));
+  const Vgas = Math.max(0.12, pet.volumeL - Vliq);
+  const RT = 0.082057 * 298.15, atm = 1 + psi / 14.696;
+  return Math.max(0, atm * (Vgas / RT + 0.034 * Vliq) - Vgas / RT) * 84.007;
+}
+
 /**
  * Sets the vinegar volume and baking soda mass that give about 200 PSI in the bottle.
  * Returns the new amounts.

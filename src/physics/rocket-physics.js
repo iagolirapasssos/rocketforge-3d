@@ -10,6 +10,7 @@ import { state } from '../core/state.js';
 import {
   CLUSTER_COUNTS, findPressureVessel, isPetBottle, layoutRocket, motorMounts, RING_TYPES,
 } from '../core/components.js';
+import { asBuilt } from '../core/bench-parts.js';
 import { shapeRadius, transitionRadiusAt, defaultShapeParameter } from '../core/shapes.js';
 import { MATERIALS } from '../data/materials.js';
 import { getMotor } from '../data/motors.js';
@@ -121,8 +122,9 @@ export function profileFunction(it) {
  * Mass properties of one component (without children): { mass g, cg cm (absolute), wet cm² }.
  * `e` is a layout entry (axial item or child entry).
  */
-function ownMass(e, cfg, isVessel) {
+function ownMass(e, cfg, isVessel, bench = null) {
   const c = e.comp, L = e.length, x0 = e.x0;
+  if (c.kit?.mass != null && c.kit.built) return benchMass(e, cfg, bench);
   const t = (c.wallThickness ?? 1) / 10;
   switch (c.type) {
     case 'nosecone':
@@ -222,6 +224,44 @@ function ownMass(e, cfg, isVessel) {
   }
 }
 
+/** What the settings of a workbench part do to its measured mass: 1 = still as built. */
+function benchRatio(e, cfg) {
+  const { kit } = e.comp;
+  const now = geometricMass(e, cfg).mass;
+  const built = geometricMass({ comp: asBuilt(e.comp), x0: 0, length: kit.len, foreD: kit.d1, aftD: kit.d2 }, cfg).mass;
+  return built > 0 ? now / built : 1;
+}
+const geometricMass = (e, cfg) => ownMass({ ...e, comp: { ...e.comp, kit: null } }, cfg, false);
+
+/**
+ * Mass of a part made on the workbench: what it weighed there, scaled by its size, wall and
+ * material when they change. The parts of the pressure bottle share the empty bottle mass.
+ */
+function benchMass(e, cfg, bottle) {
+  const { kit } = e.comp;
+  let raw = kit.mass * benchRatio(e, cfg);
+  if (bottle && bottle.pid === kit.pid && bottle.raw > 0) raw *= Math.max(5, cfg.pet.dryMassG) / bottle.raw;
+  const extra = kit.extra || 0, mass = raw + extra;
+  const at = raw * kit.cg * (kit.len > 0 ? e.length / kit.len : 1) + extra * (kit.extraCg || 0);
+  return { mass, cg: e.x0 + (mass > 0 ? at / mass : e.length / 2), wet: geometricMass(e, cfg).wet };
+}
+
+/**
+ * The workbench bottle that holds the pressure: { pid, raw: g of plastic by its settings,
+ * volume: cm³ inside its visible outline }, or null when the rocket has another kind of vessel.
+ */
+export function benchBottle(cfg, layout, vessel = findPressureVessel(layout)) {
+  const pid = vessel?.comp.kit?.pid;
+  if (!pid || vessel.comp.kit.mass == null) return null;
+  let raw = 0, volume = 0;
+  for (const it of layout.items) {
+    if (it.comp.kit?.pid !== pid || it.comp.kit.mass == null) continue;
+    raw += it.comp.kit.mass * benchRatio(it, cfg);
+    volume += revolve(profileFunction(it), it.length, 0, true).V;
+  }
+  return { pid, raw, volume };
+}
+
 /** Applies OpenRocket's mass and CG overrides to a subtree total. */
 function applyOverrides(c, x0, own, sub) {
   let m = own.mass, mom = own.mass * own.cg;
@@ -309,6 +349,7 @@ export function analyzeStack(cfg, layout, { stages = null, boosters = true, isVe
     Aref, D, L: 0, length: 0, x0: items[0]?.x0 || 0,
     bodies: [], fins: [], tubeFins: [], lugs: [], buttons: [], extraCd: 0, overrideCd: 0, bodyCorrection: 1,
   };
+  const bottle = isVessel ? benchBottle(cfg, layout, isVessel) : null;
   const label = (c) => c.name || c.type;
   const roughOf = (c) => (c.finish && FINISH_ROUGHNESS[c.finish] != null ? FINISH_ROUGHNESS[c.finish] : roughDefault);
 
@@ -319,7 +360,7 @@ export function analyzeStack(cfg, layout, { stages = null, boosters = true, isVe
     const cdHere = c.overrideCd != null;
     if (cdHere && !cdOff) drag.overrideCd += c.overrideCd * scale;
     const childCdOff = cdOff || (cdHere && (c.overrideSubcomponentsCd ?? false));
-    const own = ownMass(e, cfg, isVessel && isVessel === e);
+    const own = ownMass(e, cfg, isVessel && isVessel === e, bottle);
     const partsBefore = parts.length;
     let sub = { mass: 0, moment: 0 };
     for (const ch of e.children || []) {

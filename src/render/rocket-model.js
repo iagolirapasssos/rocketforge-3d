@@ -7,6 +7,7 @@
  */
 import { state } from '../core/state.js';
 import { clusterOffsets, customExtent, customScaleCm, findMotorMount, findPressureVessel, getRecovery } from '../core/components.js';
+import { isAsBuilt } from '../core/bench-parts.js';
 import { defaultShapeParameter, noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { analyzeFinGeometry } from '../physics/fin-geometry.js';
@@ -168,7 +169,7 @@ function buildStack(items, group, ctx) {
 }
 
 /**
- * Pieces made on the workbench that still have the size they were built with. When someone
+ * Pieces made on the workbench that still have the size, material and look they were built with. When someone
  * changes one of them in the editor, that piece is drawn as a plain part again.
  */
 function kitPieces(items) {
@@ -176,7 +177,7 @@ function kitPieces(items) {
   for (const it of items) {
     const k = it.comp.kit;
     if (!k?.pid) continue;
-    const same = Math.abs(it.length - k.len) < 0.02 && Math.abs(it.foreD - k.d1) < 0.05 && Math.abs(it.aftD - k.d2) < 0.05;
+    const same = isAsBuilt(it.comp) && Math.abs(it.length - k.len) < 0.02 && Math.abs(it.foreD - k.d1) < 0.05 && Math.abs(it.aftD - k.d2) < 0.05;
     const e = ok.get(k.pid) || { same: true, own: false };
     ok.set(k.pid, { same: e.same && same, own: e.own || !!k.piece });
   }
@@ -475,7 +476,7 @@ function addKitChild(ch, group, ctx) {
   const k = ch.comp, { kit } = k;
   if (kit.sheet && k.mode === 'freeform') {
     const sheet = getItem(kit.sheet);
-    if (!sheet || Math.abs(sheet.thickness - k.thickness) > 0.01) return false;
+    if (!sheet || !isAsBuilt(k)) return false;
     const x0 = Math.min(0, ...k.points.map(p => p[0]));
     for (let i = 0; i < k.count; i++) {
       const holder = new THREE.Group();
@@ -489,12 +490,14 @@ function addKitChild(ch, group, ctx) {
   }
   if (kit.weight) {
     // Seen through clear plastic; opaque noses hide it by themselves.
-    addKit(buildWeight(getItem(kit.weight), k.mass, (k.packedDiameter || 3) / 2, k.length), k.id, ctx.yOf(ch.x0 + ch.length / 2), group, ctx, { noExport: true, solid: true });
+    const weight = buildWeight(getItem(kit.weight), k.mass, (k.packedDiameter || 3) / 2, k.length);
+    if (!isAsBuilt(k)) weight.traverse(o => { if (o.isMesh) o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color(k.color), roughness: 0.6 }); });
+    addKit(weight, k.id, ctx.yOf(ch.x0 + ch.length / 2), group, ctx, { noExport: true, solid: true });
     return true;
   }
   if (kit.guide) {
     const g = getItem(kit.guide);
-    if (Math.abs(g.length - k.length) > 0.01) return false;
+    if (!g || !isAsBuilt(k)) return false;
     const holder = new THREE.Group(), m = addKit(buildGuide(g), k.id, ctx.yOf(ch.x0 + ch.length / 2), holder, { ...ctx, cutaway: false });
     m.position.x = (ch.parentR + g.diameter / 2) * M;
     holder.rotation.y = -(k.angleDeg || 0) * DEG;

@@ -3,15 +3,18 @@
  * and helpers that bind them to a property of a component object.
  */
 import { refreshAll } from '../app/controller.js';
+import { layoutRocket } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
 import { state } from '../core/state.js';
 import { TEXTURE_PRESETS } from '../data/materials.js';
 import { t } from '../i18n/index.js';
+import { benchBottle } from '../physics/rocket-physics.js';
 import { escapeHtml } from './component-tree.js';
 import { showToast } from './modals.js';
 
 /** Slider with a number box for exact values. The slider range does not limit the number box. */
 export function sliderHTML(id, label, val, min, max, step, unit) {
+  if (typeof val === 'number') val = +val.toFixed(3);
   return `
         <div class="space-y-1">
           <div class="flex justify-between items-center gap-2">
@@ -102,6 +105,24 @@ export function bindTexture(partKey, obj) {
 }
 
 /**
+ * A workbench bottle that is made longer, wider or of another material also changes the empty
+ * bottle mass and the volume that the propulsion uses.
+ */
+function bottleBefore(comp) {
+  if (comp?.kit?.mass == null) return null;
+  const now = benchBottle(state.config, layoutRocket(state.config, state.assets));
+  return now?.pid === comp.kit.pid ? now : null;
+}
+function bottleAfter(before) {
+  if (!before) return;
+  const now = benchBottle(state.config, layoutRocket(state.config, state.assets));
+  if (now?.pid !== before.pid) return;
+  const { pet } = state.config;
+  if (before.raw > 0) pet.dryMassG *= now.raw / before.raw;
+  pet.volumeL = Math.max(0.05, pet.volumeL + (now.volume - before.volume) / 1000);
+}
+
+/**
  * Binds a control to obj[key]. Works with sliders (and their number box), selects,
  * color pickers, text boxes and checkboxes.
  * @param {object} [opts] { int: boolean, rerender: boolean (rebuild the inspector after change), onChange: fn }
@@ -115,8 +136,10 @@ export function bindInput(id, obj, key, unit = '', opts = {}) {
   const parse = (raw) => (opts.int ? parseInt(raw, 10) : parseFloat(raw));
   const apply = (v, final) => {
     if (!pending) { pushHistory(); pending = true; }
+    const bottle = bottleBefore(obj);
     obj[key] = v;
     opts.onChange?.(v);
+    bottleAfter(bottle);
     refreshAll(!!(final && opts.rerender));
     if (final) pending = false;
   };

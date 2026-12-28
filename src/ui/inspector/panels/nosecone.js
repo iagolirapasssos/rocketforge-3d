@@ -19,7 +19,7 @@ export function renderNoseConePanel({ box, title, comp }) {
     ${nameHTML(comp)}
     ${selectHTML('in-nose-prof', t('insp.profile'), comp.profile, NOSE_PROFILES.map(v => ({ v, l: t(`profile.${v}`) })))}
     ${SHAPE_PARAMS[comp.profile] ? sliderHTML('in-nose-param', t('insp.shapeParameter'), comp.shapeParameter ?? defaultShapeParameter(comp.profile), SHAPE_PARAMS[comp.profile][0], SHAPE_PARAMS[comp.profile][1], 0.01, '') : ''}
-    ${sliderHTML('in-nose-len', t('insp.length'), comp.length, 0.5, 150, 0.5, 'cm')}
+    ${sliderHTML('in-nose-len', t('insp.length'), comp.length, 0.5, 150, 0.1, 'cm')}
     ${toggleHTML('in-nose-flip', t('insp.flipped'), !!comp.flipped)}
     ${toggleHTML('in-nose-auto', t('insp.autoDiameter'), comp.autoDiameter)}
     ${comp.autoDiameter ? '' : sliderHTML('in-nose-dia', t('insp.baseDiameter'), comp.diameter, 1, 20, 0.1, 'cm')}

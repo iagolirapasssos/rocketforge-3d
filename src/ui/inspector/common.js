@@ -105,7 +105,8 @@ export function lookHTML(comp, { texture = true } = {}) {
 }
 
 export function bindLook(comp, { texture = true } = {}) {
-  bindInput('in-mat', comp, 'material', '');
+  // A part may carry the density of its real sheet or of an OpenRocket material: the new material replaces it.
+  bindInput('in-mat', comp, 'material', '', { rerender: !!comp.kit, onChange: () => { for (const k of ['density', 'materialType', 'materialName', 'materialGroup', 'materialShear']) delete comp[k]; } });
   bindInput('in-col', comp, 'color', '');
   if (texture) bindTexture(comp.id, comp);
 }
