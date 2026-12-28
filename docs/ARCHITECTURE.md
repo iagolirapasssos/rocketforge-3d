@@ -65,6 +65,12 @@ object only while the part is still as it was built. The parts of the pressure b
 `pet.dryMassG`, so the empty bottle mass of the propulsion panel is what the bottle weighs.
 `keepTuning()` in `src/workshop/model.js` carries propulsion settings back to the bench.
 
+Molded fins (`molded: true` on a fin set) follow the body behind the tube they are attached to.
+`layoutRocket()` gives them their root line (`setRootLine` in `src/core/shapes.js`), and
+`finOutline()` returns the whole surface, including the part below the widest radius: that part
+weighs and rubs the air but adds no lift (`liftArea` in `fin-geometry.js`). In `.ork` files the
+points below the body are written as they are, so OpenRocket shows the same fin.
+
 `tests/editor-bench.test.mjs` opens the real panels on workbench rockets and moves every control:
 a new control that does nothing to the rocket makes it fail.
 

@@ -188,7 +188,7 @@ export function evaluateDrag(model, v, M, nu = 1.5e-5, thrustingArea = 0) {
     else le = 1.214 - 0.502 / sq(M) + 0.1095 / sq(sq(M));
     pressure += f.count * le * f.cosLead2 * f.span * f.thickness / Aref;
     const te = f.cross === 'square' ? base : f.cross === 'rounded' ? base / 2 : 0;
-    baseDrag += f.count * te * f.span * f.thickness / Aref;
+    baseDrag += f.count * te * (f.span + (f.depth || 0)) * f.thickness / Aref;
   }
 
   // Tubes (tube fins, launch lugs): internal flow loss plus the tube's front and back faces.

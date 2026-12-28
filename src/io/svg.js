@@ -19,7 +19,7 @@ export function exportFinsSVG() {
   for (const fin of sets) {
     const g = analyzeFinGeometry(fin);
     const minX = Math.min(...g.pts.map(p => p[0]));
-    const rowH = g.span * 10 + 16;
+    const rowH = (g.span + g.depth) * 10 + 16;
     body += `<text x="10" y="${y + 3}" font-size="3.5" fill="#000000" font-family="monospace">${escapeXml(componentLabel(fin))} (${fin.count}x, ${fin.thickness} mm)</text>\n`;
     for (let i = 0; i < fin.count; i++) {
       const ox = 10 + i * ((g.maxX - minX) * 10 + 15) - minX * 10;

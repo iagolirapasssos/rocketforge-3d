@@ -489,6 +489,7 @@ export default {
   'insp.clusterRotation': 'Rotação do agrupamento',
   'insp.clusterScale': 'Espaçamento dos tubos',
   'insp.cordLength': 'Comprimento do cordão',
+  'insp.molded': 'Moldar à curva do corpo',
   'insp.crossSection': 'Perfil',
   'insp.deployDelay': 'Atraso depois do evento',
   'insp.filled': 'Maciço (cheio)',

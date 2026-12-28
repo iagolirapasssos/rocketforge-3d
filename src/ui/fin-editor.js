@@ -5,6 +5,7 @@
 import { refreshAll } from '../app/controller.js';
 import { componentsOfType, findComponent } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
+import { finOutline } from '../core/shapes.js';
 import { state } from '../core/state.js';
 import { FREEFORM_FIN_PRESETS } from '../data/presets.js';
 import { t } from '../i18n/index.js';
@@ -52,7 +53,8 @@ export function drawModalFinEditor() {
   ctx.fillStyle = 'rgba(245, 158, 11, 0.22)';
   ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2.5;
   ctx.beginPath();
-  pts.forEach((p, i) => {
+  const fin = editingFinSet();
+  (fin ? finOutline(fin) : pts).forEach((p, i) => {
     const px = ox + p[0] * scale, py = oy - p[1] * scale;
     if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
   });

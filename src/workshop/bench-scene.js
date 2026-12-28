@@ -285,7 +285,7 @@ function buildRig(doc, lay) {
     const start = Math.min(...f.points.filter(q => q[1] <= 0.01).map(q => q[0]));
     for (let k = 0; k < f.count; k++) {
       const holder = new THREE.Group();
-      const fin = buildFin(getItem(f.sheet), f.points, f.color, fix);
+      const fin = buildFin(getItem(f.sheet), f.points, f.color, fix, pl.line);
       fin.position.set(pl.r, yOf(pl.x) + start, 0);
       holder.add(fin); holder.rotation.y = (f.angle || 0) * DEG + k / f.count * Math.PI * 2;
       set.add(holder);

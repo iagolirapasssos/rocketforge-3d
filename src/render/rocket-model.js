@@ -8,7 +8,7 @@
 import { state } from '../core/state.js';
 import { clusterOffsets, customExtent, customScaleCm, findMotorMount, findPressureVessel, getRecovery } from '../core/components.js';
 import { isAsBuilt } from '../core/bench-parts.js';
-import { defaultShapeParameter, noseRadiusAt, transitionRadiusAt } from '../core/shapes.js';
+import { defaultShapeParameter, noseRadiusAt, rootLineOf, transitionRadiusAt } from '../core/shapes.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { analyzeFinGeometry } from '../physics/fin-geometry.js';
 import { gfx } from './context.js';
@@ -480,7 +480,7 @@ function addKitChild(ch, group, ctx) {
     const x0 = Math.min(0, ...k.points.map(p => p[0]));
     for (let i = 0; i < k.count; i++) {
       const holder = new THREE.Group();
-      const fin = buildFin(sheet, k.points, kit.color && k.color === kit.color ? kit.color : k.color !== sheet.look.tone && k.color !== '#e2e8f0' ? k.color : null);
+      const fin = buildFin(sheet, k.points, kit.color && k.color === kit.color ? kit.color : k.color !== sheet.look.tone && k.color !== '#e2e8f0' ? k.color : null, null, rootLineOf(k));
       addKit(fin, k.id, ctx.yOf(ch.x0 - x0), holder, { ...ctx, cutaway: false }, { finIndex: i });
       fin.position.x = ch.parentR * M; fin.rotation.x = (k.cant || 0) * DEG;
       holder.rotation.y = (k.rotationDeg || 0) * DEG + (i / k.count) * Math.PI * 2;

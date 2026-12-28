@@ -3,6 +3,7 @@
  * the object's natural position (a bottle stands on its base); callers scale and turn the group.
  * Used by the workbench and by the rocket view, so a rocket keeps its look in the simulation.
  */
+import { moldOutline } from '../core/shapes.js';
 import { getItem } from '../workshop/catalog.js';
 import { outlineRadius, pieceInfo } from '../workshop/model.js';
 import { edgeTexture, surfaceTexture, wrapTexture } from './kit-textures.js';
@@ -338,13 +339,31 @@ export function buildPlate(sheet, pts, color = null) {
 
 /**
  * One fin standing on the body: the root runs along -y from y = 0 (its front end) and the span
- * goes along +x starting at the skin. Includes the glue line.
+ * goes along +x starting at the skin. Includes the glue line. `line` is the curve of the body under
+ * a molded fin (see shapes.js), in the coordinates of the root.
  */
-export function buildFin(sheet, points, color, fix = null) {
+export function buildFin(sheet, points, color, fix = null, line = null) {
   const g = new THREE.Group();
+  const front = Math.min(...points.filter(q => q[1] <= 0.01).map(q => q[0]));
   // Outline [along root, span] -> [x = span, y = -along]
-  g.add(buildPlate(sheet, points.map(([a, s]) => [s <= 0.01 ? -0.1 : s, -a]), color));
-  if (fix) {
+  const outline = line ? moldOutline(points, line.map(([a, s]) => [a + front, s - 0.1])) : points.map(([a, s]) => [a, s <= 0.01 ? -0.1 : s]);
+  g.add(buildPlate(sheet, outline.map(([a, s]) => [s, -a]), color));
+  if (fix && line) {
+    // Tape or glue goes along the curve, in short straight stretches.
+    const t = sheet.thickness / 10, mat = surfaceMaterial(fix.look, fix.bead ? {} : { side: THREE.DoubleSide });
+    const step = Math.max(1, Math.round(line.length / 14));
+    for (let i = 0; i + step < line.length; i += step) {
+      const [a0, s0] = line[i], [a1, s1] = line[i + step], L = Math.hypot(a1 - a0, s1 - s0), tilt = Math.atan2(s1 - s0, a1 - a0);
+      const r = fix.thin ? 0.07 : 0.17;
+      const geo = fix.bead ? new THREE.CylinderGeometry(r, r, L * 1.04, 8) : new THREE.PlaneGeometry(1.1, L * 1.04);
+      if (!fix.bead) scaleUV(geo, 1.1 / mat.userData.tile, L / mat.userData.tile);
+      for (const z of [-1, 1]) {
+        const m = new THREE.Mesh(geo, mat), out = fix.bead ? 0.05 : 0.42;
+        m.position.set((s0 + s1) / 2 + out * Math.cos(tilt), -front - (a0 + a1) / 2 + out * Math.sin(tilt), z * (t / 2 + (fix.bead ? 0.06 : 0.03)));
+        m.rotation.z = tilt; m.userData.decoration = true; m.renderOrder = 5; g.add(m);
+      }
+    }
+  } else if (fix) {
     const root = points.filter(q => q[1] <= 0.01).map(q => q[0]);
     const a = Math.min(...root), L = Math.max(...root) - a, t = sheet.thickness / 10;
     if (fix.bead) {

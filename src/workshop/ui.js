@@ -5,6 +5,7 @@
 import { launchRocketNow, switchMode, syncSimControls } from '../app/controller.js';
 import { createComponent, migrateConfig } from '../core/components.js';
 import { pushHistory } from '../core/history.js';
+import { moldOutline } from '../core/shapes.js';
 import { loadConfig, state } from '../core/state.js';
 import { PRESETS } from '../data/presets.js';
 import { t } from '../i18n/index.js';
@@ -72,7 +73,8 @@ function measure(d) {
 }
 const stabilityOf = (d) => measure(d)?.stabilityRef ?? -9;
 
-const shape = (cfg, skip = ['id', 'pid']) => JSON.stringify(cfg.components, (k, v) => (skip.includes(k) ? undefined : v));
+// Older projects have no outline in their parts.
+const shape = (cfg, skip = ['id', 'pid', 'outline']) => JSON.stringify(cfg.components, (k, v) => (skip.includes(k) ? undefined : v));
 
 function refresh({ from = null } = {}) {
   if (!exists(selected)) selected = null;
@@ -106,7 +108,7 @@ function resetTo(d) { doc = d; undoList = []; redoList = []; selected = null; br
 /** True while the parts of the design are the ones the bench document makes (settings may differ). */
 function sameBuild(wb) {
   const { config } = state;
-  const skip = ['id', 'pid', ...(config.benchUpgraded ? ['kit', 'overrideMass', 'overrideCG'] : [])];
+  const skip = ['id', 'pid', 'outline', ...(config.benchUpgraded ? ['kit', 'overrideMass', 'overrideCG'] : [])];
   const cfg = model.compile(wb);
   return !!cfg && (cfg.propulsionMode === 'solid') === (config.propulsionMode === 'solid')
     // Files saved by version 2.3.0 kept the masses in another way.
@@ -384,8 +386,13 @@ function onFrame() {
 function cutFins(sheetId, edit = null, on = null) {
   const host = on || edit?.on || model.defaultFinHost(doc);
   const size = model.finSizeFor(doc, host), it = getItem(sheetId);
+  // Behind the bottle that is filled there is no wall to glue on, so its fins start out molded.
+  const mold = model.canMold(doc, host) ? {
+    on: edit ? !!edit.molded : host === model.mainBottle(doc), size: model.finSizeFor(doc, host, true), flat: size,
+    line: (root) => model.finPlace(doc, { on: host, molded: true, offset: edit?.offset || 0, points: [[0, 0], [root / 2, 1], [root, 0]] }).line,
+  } : null;
   openFinCutter({
-    sheet: sheetId, color: edit ? edit.color : it.colors ? it.look.tone : null, points: edit?.points || null, count: edit?.count || 3, ...size,
+    sheet: sheetId, color: edit ? edit.color : it.colors ? it.look.tone : null, points: edit?.points || null, count: edit?.count || 3, ...size, mold,
     stability: (f) => {
       const d = JSON.parse(JSON.stringify(doc));
       d.fins = d.fins.filter(k => k.id !== edit?.id);
@@ -394,7 +401,7 @@ function cutFins(sheetId, edit = null, on = null) {
     },
     onDone: (f) => {
       const made = commit(d => {
-        if (edit) { const k = d.fins.find(q => q.id === edit.id); Object.assign(k, f); return k; }
+        if (edit) { const k = d.fins.find(q => q.id === edit.id); Object.assign(k, f); if (!f.molded) delete k.molded; return k; }
         return model.addFins(d, { ...f, on: host });
       }, { sound: 'tape' });
       select(made?.id); frameBench();
@@ -499,6 +506,7 @@ function renderSteps() {
     text = t(cur ? (cur === 'nose' && !bottle ? 'ws.do.noseTube' : `ws.do.${cur}`) : 'ws.do.done');
     const go = cur === 'nose' && bottle ? 'ws.cutHere' : 'ws.letsGo';
     if (cur) buttons = `<button data-go class="btn-ui btn-primary h-8">${t(go)}</button><button data-auto class="btn-ui h-8">${icon('auto_fix_high')}${t('ws.doForMe')}</button>`;
+    if (cur === 'skirt') buttons += `<button data-noskirt class="btn-ui h-8">${icon('polyline')}${t('ws.noSkirt')}</button>`;
   }
   box.innerHTML = `<p>${text}</p>${buttons ? `<div class="flex flex-wrap gap-1.5">${buttons}</div>` : ''}`;
 }
@@ -531,6 +539,9 @@ const btn = (act, ic, key, cls = '') => `<button data-act="${act}" class="btn-ui
 const slider = (id, label, value, min, max, stepBy, unit) => `<label class="ws-slider"><span>${label}<b id="${id}-val">${value} ${unit}</b></span><input id="${id}" type="range" min="${min}" max="${max}" step="${stepBy}" value="${value}" data-unit="${unit}" /></label>`;
 const counter = (act, label, v) => `<span class="ws-count"><small>${label}</small><button data-act="${act}-" class="btn-ui h-8 w-8 px-0" aria-label="-">${icon('remove')}</button><b>${v}</b><button data-act="${act}+" class="btn-ui h-8 w-8 px-0" aria-label="+">${icon('add')}</button></span>`;
 
+/** Area of one fin (cm²), with the part of a molded fin that reaches down to the body. */
+const finArea = (f) => model.finMetrics(moldOutline(f.points, model.finPlace(doc, f)?.line)).area;
+
 function renderActions() {
   if (sliding) return; // keep the slider under the finger
   const el = byId('bench-actions');
@@ -544,7 +555,7 @@ function renderActions() {
   } else if (doc.pieces[selected]) ({ title, body } = pieceActions(doc.pieces[selected]));
   else if (doc.fins.some(f => f.id === selected)) {
     const f = doc.fins.find(q => q.id === selected);
-    title = `<b>${esc(t(`kit.${f.sheet}`))}</b><small>${(model.finMetrics(f.points).area * getItem(f.sheet).gsm / 10000 * f.count).toFixed(1)} g</small>`;
+    title = `<b>${esc(t(`kit.${f.sheet}`))}</b><small>${(finArea(f) * getItem(f.sheet).gsm / 10000 * f.count).toFixed(1)} g</small>`;
     const free = doc.pieces[f.on] ? model.straightRange(doc.pieces[f.on]) : [0, 1];
     body = `${counter('fins', t('ws.fins.count'), f.count)}${slider('sl-finoff', t('ws.fins.offset'), f.offset || 0, 0, Math.max(1, Math.round(free[1] - free[0])), 0.5, 'cm')}${btn('fins-edit', 'edit', 'ws.act.editFins')}
       ${getItem(f.sheet).colors ? `<span class="flex gap-1">${SHEET_COLORS.map(c => `<button data-fincol="${c}" class="ws-swatch ${f.color === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</span>` : ''}${btn('part-trash', 'delete', 'ws.act.trash', 'text-rose-300')}`;
@@ -688,7 +699,7 @@ export function initWorkbench() {
     const s = e.target.closest('[data-step]')?.dataset.step;
     if (s) showGroup({ body: 'bottles', nose: model.mainBottle(doc) ? 'bottles' : 'noses', skirt: 'bottles', fins: 'fins', weight: 'weights', power: 'power' }[s]);
   });
-  byId('bench-hint').addEventListener('click', (e) => { if (e.target.closest('[data-go]')) letsGo(); else if (e.target.closest('[data-auto]')) doForMe(); });
+  byId('bench-hint').addEventListener('click', (e) => { if (e.target.closest('[data-noskirt]')) { commit(d => { d.noSkirt = true; }); showGroup('fins'); } else if (e.target.closest('[data-go]')) letsGo(); else if (e.target.closest('[data-auto]')) doForMe(); });
   const actions = byId('bench-actions');
   actions.addEventListener('click', (e) => {
     const b = e.target.closest('[data-act], [data-cutat], [data-fincol]');

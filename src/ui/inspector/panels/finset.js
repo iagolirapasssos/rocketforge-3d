@@ -3,9 +3,11 @@
  */
 import { t } from '../../../i18n/index.js';
 import { analyzeFinGeometry } from '../../../physics/fin-geometry.js';
-import { finOutline } from '../../../core/shapes.js';
+import { canMoldFins } from '../../../core/components.js';
+import { freeOutline } from '../../../core/shapes.js';
+import { state } from '../../../core/state.js';
 import { drawModalFinEditor } from '../../fin-editor.js';
-import { bindInput, sectionHTML, selectHTML, sliderHTML } from '../../form-controls.js';
+import { bindInput, sectionHTML, selectHTML, sliderHTML, toggleHTML } from '../../form-controls.js';
 import { openModal } from '../../modals.js';
 import { advancedHTML, bindAdvanced, bindLook, bindName, bindPosition, change, lookHTML, nameHTML, positionHTML, setTitle } from '../common.js';
 
@@ -29,6 +31,7 @@ export function renderFinSetPanel({ box, title, comp }) {
       ${sliderHTML('in-fin-span', t('insp.span'), comp.span, 1, 30, 0.1, 'cm')}
       ${mode === 'trapezoidal' ? sliderHTML('in-fin-sweep', t('insp.sweep'), comp.sweep, -10, 30, 0.1, 'cm') : ''}
     ` : ''}
+    ${comp.molded || canMoldFins(state.aeroMetrics.layout, comp.id) ? toggleHTML('in-fin-molded', t('insp.molded'), !!comp.molded) : ''}
     ${sliderHTML('in-fin-thick', t('insp.thickness'), comp.thickness, 0.5, 10, 0.1, 'mm')}
     ${selectHTML('in-fin-cross', t('insp.crossSection'), comp.crossSection || 'square', ['square', 'rounded', 'airfoil'].map(v => ({ v, l: t(`cross.${v}`) })))}
     ${sliderHTML('in-fin-cant', t('insp.cant'), comp.cant || 0, -15, 15, 0.1, '°')}
@@ -43,6 +46,7 @@ export function renderFinSetPanel({ box, title, comp }) {
     ${lookHTML(comp)}
     ${advancedHTML(comp)}`;
   bindName(comp);
+  bindInput('in-fin-molded', comp, 'molded');
   bindInput('in-fin-cross', comp, 'crossSection');
   bindInput('in-fin-cant', comp, 'cant', '°');
   bindInput('in-fin-fillet', comp, 'filletRadius', 'cm');
@@ -53,7 +57,7 @@ export function renderFinSetPanel({ box, title, comp }) {
   document.querySelectorAll('[data-finmode]').forEach(btn => btn.addEventListener('click', () => {
     const next = btn.dataset.finmode;
     change(() => {
-      if (next === 'freeform' && comp.mode !== 'freeform') comp.points = finOutline(comp).map(p => [...p]);
+      if (next === 'freeform' && comp.mode !== 'freeform') comp.points = freeOutline(comp).map(p => [...p]);
       comp.mode = next;
     });
     if (next === 'freeform') { openModal('modal-fin-editor'); drawModalFinEditor(); }

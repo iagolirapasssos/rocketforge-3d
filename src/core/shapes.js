@@ -58,8 +58,23 @@ export function transitionRadiusAt(shape, t, r1, r2, p) {
   return r2 + shapeRadius(shape, 1 - t, 1, r1 - r2, param);
 }
 
+/**
+ * Root lines of molded fins (fin.molded): the skin of the body under the root, as points
+ * [x along the root, y <= 0 below the widest radius] from front to back. They follow from the rocket,
+ * so layoutRocket() works them out again each time and nothing is saved with the design.
+ */
+const rootLines = new WeakMap();
+export function setRootLine(fin, line) { if (line?.length) rootLines.set(fin, line); else rootLines.delete(fin); }
+export const rootLineOf = (fin) => (fin.molded ? rootLines.get(fin) : null) || null;
+
+/** Closes a fin whose root sits at y = 0 with the curve of the body under it. */
+export function moldOutline(points, line) { return line?.length ? [...points, ...[...line].reverse()] : points; }
+
 /** Outline points of a fin set: [[x along root chord, y span], ...] in cm. */
-export function finOutline(fin) {
+export function finOutline(fin) { return moldOutline(freeOutline(fin), rootLineOf(fin)); }
+
+/** The part of the outline the user draws: from the front of the root to its back. */
+export function freeOutline(fin) {
   if (fin.mode === 'freeform' && fin.points && fin.points.length >= 3) return fin.points;
   if (fin.mode === 'elliptical') {
     const pts = [];

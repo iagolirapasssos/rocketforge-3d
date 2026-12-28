@@ -1,6 +1,6 @@
 {
   "name": "rocketforge-3d",
-  "version": "2.3.1",
+  "version": "2.4.0",
   "description": "3D model rocket designer and flight simulator in the browser, inspired by OpenRocket.",
   "type": "module",
   "private": true,

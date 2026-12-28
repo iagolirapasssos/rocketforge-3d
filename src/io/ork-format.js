@@ -10,6 +10,7 @@
  * This module has no UI code: it needs only DOMParser and XMLSerializer (browser, or jsdom in tests).
  */
 import { createComponent, layoutRocket, findMotorMount, findPressureVessel, walkComponents, FORMAT_VERSION, CLUSTER_COUNTS } from '../core/components.js';
+import { rootLineOf } from '../core/shapes.js';
 import { MATERIALS } from '../data/materials.js';
 import { allMotors, getMotor, registerEmbeddedMotors } from '../data/motors.js';
 import { analyzeStack } from '../physics/rocket-physics.js';
@@ -251,6 +252,8 @@ function readComponent(el, ctx) {
       if (tag === 'freeformfinset') {
         const pts = kids(child(el, 'finpoints') || el).filter(k => k.tagName.toLowerCase() === 'point')
           .map(p => [round(parseFloat(p.getAttribute('x')) * 100), round(parseFloat(p.getAttribute('y')) * 100)]);
+        const [end, back] = pts.slice(-2);
+        if (pts.length > 3 && back[1] < 0 && Math.abs(back[0] - end[0]) < 0.001 && Math.abs(end[1]) < 0.001) { pts.pop(); c.molded = true; }
         c.mode = 'freeform'; c.points = pts;
         c.rootChord = round(Math.max(...pts.map(p => p[0])) - Math.min(...pts.map(p => p[0])));
         c.span = round(Math.max(...pts.map(p => p[1])));
@@ -699,7 +702,9 @@ function componentXml(c, cfg, primaryComp) {
       let x = `<${tag}>${commonXml(c, name)}<instancecount>${c.count}</instancecount><fincount>${c.count}</fincount><radiusoffset method="surface">0.0</radiusoffset><angleoffset method="relative">${n(c.angleDeg || 0)}</angleoffset><rotation>${n(c.rotationDeg || 0)}</rotation>${pos}${finishXml(c, cfg)}${materialXml(c, 'material', 'bulk', null)}<thickness>${n((c.thickness ?? 3) / 1000)}</thickness><crosssection>${esc(c.crossSection || 'square')}</crosssection><cant>${n(c.cant || 0)}</cant>`;
       if (c.tabHeight > 0) x += `<tabheight>${mStr(c.tabHeight)}</tabheight><tablength>${mStr(c.tabLength || 0)}</tablength><tabposition relativeto="front">${mStr(c.tabOffset || 0)}</tabposition>`;
       x += `<filletradius>${mStr(c.filletRadius || 0)}</filletradius>${c.filletMaterial ? materialXml(c.filletMaterial, 'filletmaterial') : materialXml(c, 'filletmaterial')}`;
-      if (c.mode === 'freeform') x += `<finpoints>${c.points.map(p => `<point x="${mStr(p[0])}" y="${mStr(p[1])}"/>`).join('')}</finpoints>`;
+      // OpenRocket follows the body between the ends of the root, so a molded fin only adds the end that sits on it.
+      const back = rootLineOf(c)?.at(-1);
+      if (c.mode === 'freeform') x += `<finpoints>${(back?.[1] < 0 ? [...c.points, back] : c.points).map(p => `<point x="${mStr(p[0])}" y="${mStr(p[1])}"/>`).join('')}</finpoints>`;
       else if (c.mode === 'elliptical') x += `<rootchord>${mStr(c.rootChord)}</rootchord><height>${mStr(c.span)}</height>`;
       else x += `<rootchord>${mStr(c.rootChord)}</rootchord><tipchord>${mStr(c.tipChord)}</tipchord><sweeplength>${mStr(c.sweep)}</sweeplength><height>${mStr(c.span)}</height>`;
       return `${x}${extra}${sub}</${tag}>`;

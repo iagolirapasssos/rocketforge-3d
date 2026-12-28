@@ -4,6 +4,7 @@
  */
 import { t } from '../i18n/index.js';
 import { surfaceTexture } from '../render/kit-textures.js';
+import { moldOutline } from '../core/shapes.js';
 import { SHEET_COLORS, getItem } from './catalog.js';
 import { FIN_TEMPLATES, finFromTemplate, finMetrics } from './model.js';
 import { playSound } from './sounds.js';
@@ -11,10 +12,16 @@ import { playSound } from './sounds.js';
 const byId = (id) => document.getElementById(id);
 let C = null; // open session
 
-/** Opens the table. opts: { sheet, color, points, count, root, span, stability(fin) -> cal | null, onDone(fin) } */
+/**
+ * Opens the table. opts: { sheet, color, points, count, root, span, stability(fin) -> cal | null,
+ * onDone(fin) } and, when the body narrows toward the tail, `mold`: { on, size: { root, span },
+ * line(root) -> curve of the body under the fin }.
+ */
 export function openFinCutter(opts) {
   C = { template: 'classic', free: false, stroke: null, drag: -1, cutting: 0, hover: null, ...opts };
-  C.points = (opts.points || finFromTemplate('classic', opts.root, opts.span)).map(p => [...p]);
+  C.molded = !!opts.mold?.on;
+  const size = C.molded ? opts.mold.size : opts;
+  C.points = (opts.points || finFromTemplate('classic', size.root, size.span)).map(p => [...p]);
   if (opts.points) C.template = null;
   const m = finMetrics(C.points);
   C.root = +m.root.toFixed(1); C.span = +m.span.toFixed(1);
@@ -26,7 +33,7 @@ export function openFinCutter(opts) {
 
 function close() { byId('modal-fincut').classList.replace('flex', 'hidden'); C = null; }
 
-const fin = () => ({ sheet: C.sheet, color: C.color, points: C.points.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]), count: C.count });
+const fin = () => ({ sheet: C.sheet, color: C.color, points: C.points.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]), count: C.count, molded: C.molded });
 
 function templateIcon(key) {
   const pts = FIN_TEMPLATES[key].map(([x, y]) => `${(4 + x * 24).toFixed(1)},${(29 - y * 24).toFixed(1)}`).join(' ');
@@ -41,17 +48,24 @@ function renderControls() {
     + `<button data-tpl="free" class="ws-tpl px-2 ${C.free ? 'on' : ''}"><span class="ms">draw</span><span class="text-[11px] font-semibold">${t('ws.cutter.free')}</span></button>`;
   byId('fincut-colors').innerHTML = sheet.colors ? SHEET_COLORS.map(c => `<button data-col="${c}" class="ws-swatch ${(C.color || sheet.look.tone) === c ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('') : '';
   byId('fincut-count').textContent = C.count;
+  byId('fincut-mold-box').classList.toggle('hidden', !C.mold); byId('fincut-mold-box').classList.toggle('flex', !!C.mold);
+  byId('fincut-mold').checked = C.molded;
   byId('fincut-hint').textContent = t(C.free ? 'ws.cutter.freeHint' : 'ws.cutter.hint');
   for (const [id, v] of [['root', C.root], ['span', C.span]]) { byId(`fincut-${id}`).value = v; byId(`fincut-${id}-val`).textContent = `${v.toFixed(1)} cm`; }
   updateResult();
 }
 
 function updateResult() {
-  const sheet = getItem(C.sheet), g = finMetrics(C.points).area * sheet.gsm / 10000 * C.count;
+  const sheet = getItem(C.sheet), g = finMetrics(whole()).area * sheet.gsm / 10000 * C.count;
   const s = C.stability?.(fin());
   const [key, col] = s == null ? ['', ''] : s < 0 ? ['ws.stab.bad', 'text-rose-300'] : s < 1 ? ['ws.stab.almost', 'text-amber-300'] : s <= 3 ? ['ws.stab.good', 'text-emerald-300'] : ['ws.stab.over', 'text-amber-300'];
   byId('fincut-result').innerHTML = `<span class="text-slate-300">${t('ws.cutter.result', { g: g.toFixed(1) })}</span>${key ? `<span class="${col} font-semibold">${t(key)} (${s.toFixed(1)} cal)</span>` : ''}`;
 }
+
+/** Curve of the body under the fin, in the coordinates of its points; null on a straight wall. */
+const curve = () => { if (!C.molded) return null; const m = finMetrics(C.points); return C.mold.line(m.root).map(([x, y]) => [x + m.rootStart, y]); };
+/** The outline that is cut from the sheet: the drawn shape plus what reaches down to the body. */
+const whole = () => moldOutline(C.points, curve());
 
 /* ---- view ---- */
 
@@ -60,9 +74,9 @@ const canvas = () => byId('fincut-canvas');
 function fitView() {
   const c = canvas(), r = c.getBoundingClientRect(), k = Math.min(2, window.devicePixelRatio || 1);
   c.width = Math.max(300, r.width * k); c.height = Math.max(200, r.height * k);
-  const w = Math.max(16, C.root * 1.7, ...C.points.map(p => p[0] + 4)), h = Math.max(10, C.span + 3);
+  const w = Math.max(16, C.root * 1.7, ...C.points.map(p => p[0] + 4)), deep = C.molded ? -Math.min(...curve().map(p => p[1])) : 0, h = Math.max(10, C.span + 3 + deep);
   C.k = Math.min(c.width / (w + 2), (c.height - 34 * k) / h);
-  C.ox = (c.width - C.root * C.k) / 2 - C.k * 0.5; C.oy = c.height - 34 * k; C.dpr = k;
+  C.ox = (c.width - C.root * C.k) / 2 - C.k * 0.5; C.oy = c.height - 34 * k - deep * C.k; C.dpr = k;
 }
 const px = ([x, y]) => [C.ox + x * C.k, C.oy - y * C.k];
 const cm = (e) => { const r = canvas().getBoundingClientRect(); return [((e.clientX - r.left) * canvas().width / r.width - C.ox) / C.k, (C.oy - (e.clientY - r.top) * canvas().height / r.height) / C.k]; };
@@ -85,23 +99,29 @@ function draw() {
   g.fillStyle = '#1f6b52'; g.fillRect(0, 0, W, H);
   const { style, alpha } = sheetPattern(g, sheet);
   // The sheet, a little smaller than the mat
-  const m = 10 * C.dpr;
-  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 14 * C.dpr; g.globalAlpha = alpha; g.fillStyle = style; g.fillRect(m, m, W - 2 * m, C.oy - m); g.restore();
+  const m = 10 * C.dpr, bottom = H - 34 * C.dpr, line = curve(), cut = whole();
+  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 14 * C.dpr; g.globalAlpha = alpha; g.fillStyle = style; g.fillRect(m, m, W - 2 * m, bottom - m); g.restore();
   const done = C.cutting;
-  g.fillStyle = `rgba(15,23,42,${0.35 + done * 0.35})`; g.fillRect(m, m, W - 2 * m, C.oy - m);
+  g.fillStyle = `rgba(15,23,42,${0.35 + done * 0.35})`; g.fillRect(m, m, W - 2 * m, bottom - m);
   g.lineWidth = 1;
   for (let i = Math.ceil((m - C.ox) / C.k); i <= (W - m - C.ox) / C.k; i++) { g.strokeStyle = i % 5 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.26)'; g.beginPath(); g.moveTo(C.ox + i * C.k, m); g.lineTo(C.ox + i * C.k, C.oy); g.stroke(); }
   for (let i = 0; i <= (C.oy - m) / C.k; i++) { g.strokeStyle = i % 5 ? 'rgba(255,255,255,.10)' : 'rgba(255,255,255,.26)'; g.beginPath(); g.moveTo(m, C.oy - i * C.k); g.lineTo(W - m, C.oy - i * C.k); g.stroke(); }
   // The fin itself, bright
-  path(g, C.points); g.save(); g.clip(); g.globalAlpha = 1; g.fillStyle = sheet.look.surface === 'clear' ? '#eaf6ff' : style; g.fillRect(0, 0, W, H); g.restore();
-  path(g, C.points); g.lineJoin = 'round'; g.lineWidth = 2.4 * C.dpr;
+  path(g, cut); g.save(); g.clip(); g.globalAlpha = 1; g.fillStyle = sheet.look.surface === 'clear' ? '#eaf6ff' : style; g.fillRect(0, 0, W, H); g.restore();
+  path(g, cut); g.lineJoin = 'round'; g.lineWidth = 2.4 * C.dpr;
   g.strokeStyle = '#0f172a'; g.setLineDash([]); g.stroke();
   g.strokeStyle = '#ffffff'; g.setLineDash([7 * C.dpr, 6 * C.dpr]); g.stroke(); g.setLineDash([]);
   // Body of the rocket under the fin
   const grd = g.createLinearGradient(0, C.oy, 0, H); grd.addColorStop(0, '#e2e8f0'); grd.addColorStop(1, '#64748b');
-  g.fillStyle = grd; g.fillRect(0, C.oy, W, H - C.oy);
+  g.fillStyle = grd;
+  if (line) {
+    // The straight wall, the shoulder under the fin and the neck behind it
+    g.beginPath(); g.moveTo(0, H); g.lineTo(0, C.oy);
+    for (const p of line) g.lineTo(...px(p));
+    g.lineTo(W, px(line[line.length - 1])[1]); g.lineTo(W, H); g.closePath(); g.fill();
+  } else g.fillRect(0, C.oy, W, H - C.oy);
   g.fillStyle = '#0f172a'; g.font = `600 ${12 * C.dpr}px Inter, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillText(`\u2190  ${t('ws.cutter.body')}`, W / 2, C.oy + (H - C.oy) / 2);
+  g.fillText(`\u2190  ${t('ws.cutter.body')}`, line ? W * 0.18 : W / 2, bottom + (H - bottom) / 2);
   if (C.stroke) { path(g, C.stroke, false); g.strokeStyle = '#fbbf24'; g.lineWidth = 3 * C.dpr; g.stroke(); } else if (!C.free && !done) {
     C.points.forEach((p, i) => { const [x, y] = px(p); g.beginPath(); g.arc(x, y, (i === C.drag ? 9 : 7) * C.dpr, 0, 7); g.fillStyle = p[1] <= 0.01 ? '#38bdf8' : '#ff8a1f'; g.fill(); g.lineWidth = 2 * C.dpr; g.strokeStyle = '#fff'; g.stroke(); });
   }
@@ -213,6 +233,13 @@ export function initFinCutter() {
     const v = parseFloat(e.target.value);
     rescale(id === 'root' ? v : C.root, id === 'span' ? v : C.span);
     byId(`fincut-${id}-val`).textContent = `${v.toFixed(1)} cm`; fitView(); draw(); updateResult();
+  });
+  byId('fincut-mold').addEventListener('change', (e) => {
+    if (!C?.mold) return;
+    C.molded = e.target.checked;
+    // A shape from the list takes the usual size for its place; a drawn one keeps its own.
+    if (C.template) { const s = C.molded ? C.mold.size : C.mold.flat; C.root = s.root; C.span = s.span; C.points = finFromTemplate(C.template, C.root, C.span); }
+    renderControls(); fitView(); draw();
   });
   byId('fincut-less').addEventListener('click', () => { C.count = Math.max(2, C.count - 1); renderControls(); });
   byId('fincut-more').addEventListener('click', () => { C.count = Math.min(8, C.count + 1); renderControls(); });
