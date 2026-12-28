@@ -11,7 +11,7 @@ export const state = {
   config: JSON.parse(JSON.stringify(PRESETS.coca_vinegar)),
   selectedComp: 'nosecone-4',   // component id, or 'motor' | 'env' | 'rocket'
   selectedFinPtIdx: 1,
-  currentMode: 'editor',        // 'editor' | 'sim' | 'telemetry'
+  currentMode: 'editor',        // 'bench' | 'editor' | 'sim' | 'telemetry'
   editorView: '3d',             // '3d' | '2d-side' | '2d-rear'
   xrayMode: false,
   photoMode: false,             // realistic render mode

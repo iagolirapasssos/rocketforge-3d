@@ -204,3 +204,114 @@ html, body { height: 100%; }
   .btn-ui { min-height: 34px; }
   input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; }
 }
+
+/* ------------------------------------------------------------------ */
+/* Workbench                                                           */
+/* ------------------------------------------------------------------ */
+#bench-panel:not(.hidden) { display: flex; flex-direction: column; width: 19rem; flex-shrink: 0; background: #0b101d; border-right: 1px solid #1e293b; z-index: 20; min-height: 0; }
+.ws-shelf-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px 6px; }
+.ws-search { flex: 1; display: flex; align-items: center; gap: 6px; background: #121a2e; border: 1px solid #273558; border-radius: 8px; padding: 0 8px; color: #94a3b8; }
+.ws-search input { width: 100%; height: 30px; background: transparent; border: 0; outline: none; font-size: 12px; color: #e2e8f0; user-select: text; }
+.ws-search:focus-within { border-color: #38bdf8; }
+#shelf-groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 4px 10px 8px; border-bottom: 1px solid #1e293b; }
+.ws-group { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 46px; padding: 4px 2px; border-radius: 9px; border: 1px solid transparent; font-size: 10.5px; font-weight: 600; line-height: 1.1; color: #a8b4c6; text-align: center; cursor: pointer; transition: background 0.15s, color 0.15s; }
+.ws-group:hover { background: #121a2e; color: #fff; }
+.ws-group.on { background: #17324a; border-color: #2f6f9c; color: #bfe6ff; }
+#shelf-cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; padding: 10px; align-content: start; }
+.ws-card { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 6px 8px; border-radius: 11px; border: 1px solid #1e2a45; background: #111a2d; cursor: pointer; text-align: center; transition: border-color 0.15s, transform 0.15s, background 0.15s; touch-action: manipulation; }
+.ws-card:hover { border-color: #4b6a94; background: #16223a; }
+.ws-card:active { transform: scale(0.97); }
+.ws-card.on { border-color: #34d399; background: #10291f; }
+.ws-card img { width: 84px; height: 84px; object-fit: contain; pointer-events: none; }
+.ws-card img:not([src]), .ws-new img:not([src]) { visibility: hidden; }
+.ws-card b { font-size: 11.5px; font-weight: 600; line-height: 1.2; color: #e8eef7; }
+.ws-card small { font-size: 10px; color: #93a1b6; }
+.ws-note { padding: 7px 12px; font-size: 10px; line-height: 1.35; color: #7f8da3; border-top: 1px solid #1e293b; }
+.ws-ghost { position: fixed; width: 96px; height: 96px; transform: translate(-50%, -50%); pointer-events: none; z-index: 60; }
+
+#bench-ui { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
+#bench-ui > * , .ws-top > * { pointer-events: auto; }
+.ws-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; pointer-events: none !important; }
+.ws-guide { border-radius: 14px; padding: 9px 11px; max-width: 34rem; min-width: 0; }
+#bench-steps { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+#bench-steps::-webkit-scrollbar { display: none; }
+.ws-step { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 5px; border-radius: 99px; font-size: 11px; font-weight: 600; color: #8fa0b8; white-space: nowrap; cursor: pointer; }
+.ws-step.done { color: #6ee7b7; }
+.ws-step.now { background: #17324a; color: #fff; }
+#bench-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 4px 1px; }
+#bench-hint p { font-size: 13px; line-height: 1.4; color: #f1f5f9; margin: 0; flex: 1 1 15rem; }
+.ws-gauge { border-radius: 14px; padding: 10px 12px; width: 15.5rem; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+.ws-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ws-nums small, .ws-count small { display: block; font-size: 10px; color: #93a1b6; }
+.ws-nums b { font-size: 15px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#gauge-stab .bar { position: relative; height: 7px; border-radius: 9px; margin: 4px 0 6px; background: linear-gradient(90deg, #e11d48 0 24%, #f59e0b 34% 38%, #10b981 44% 76%, #f59e0b 88%); }
+#gauge-stab .bar i { position: absolute; top: -4px; width: 5px; height: 15px; margin-left: -2px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px #0b101d; transition: left 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+#gauge-stab[data-level="none"] .bar { opacity: 0.35; }
+#gauge-stab[data-level="none"] .bar i { display: none; }
+#gauge-stab span { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+#gauge-stab[data-level="good"] span { color: #6ee7b7; }
+#gauge-stab[data-level="bad"] span { color: #fda4af; }
+#gauge-stab[data-level="almost"] span, #gauge-stab[data-level="over"] span { color: #fcd34d; }
+.bench-on #header-hud { display: none; }
+.ws-tools { position: absolute; right: 10px; top: 218px; display: flex; flex-direction: column; gap: 4px; padding: 5px; border-radius: 12px; }
+.ws-tools .btn-ui { height: 34px; width: 36px; padding: 0; background: transparent; border-color: transparent; }
+.ws-tools .btn-ui:hover { background: #1c2742; }
+.ws-tools .btn-ui.active { background: linear-gradient(135deg, #0284c7, #2563eb); }
+.ws-tools .btn-ui:disabled { opacity: 0.35; cursor: default; }
+#bench-actions { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 20px); border-radius: 14px; padding: 9px 12px; }
+.ws-title { display: flex; align-items: baseline; gap: 9px; margin-bottom: 7px; }
+.ws-title b { font-size: 13px; color: #fff; }
+.ws-title small { font-size: 11.5px; color: #9fb0c8; font-variant-numeric: tabular-nums; }
+.ws-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ws-slider { display: flex; flex-direction: column; gap: 6px; min-width: 170px; font-size: 11px; color: #b6c3d6; }
+.ws-slider > span { display: flex; justify-content: space-between; gap: 10px; }
+.ws-slider b { color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ws-count { display: inline-flex; align-items: center; gap: 6px; }
+.ws-count b { min-width: 18px; text-align: center; font-size: 14px; color: #fff; font-variant-numeric: tabular-nums; }
+.ws-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; }
+.ws-swatch.on { border-color: #fff; box-shadow: 0 0 0 2px #38bdf8; }
+#cut-tag { position: absolute; transform: translate(-50%, -115%); padding: 4px 10px; border-radius: 9px; background: #ff8a1f; color: #1b0d00; font-size: 12.5px; font-weight: 700; white-space: nowrap; pointer-events: none !important; font-variant-numeric: tabular-nums; }
+.ws-tpl { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px; border-radius: 9px; border: 1px solid #273558; background: #121a2e; color: #9fb0c8; cursor: pointer; }
+.ws-tpl.px-2 { padding: 0 9px; }
+.ws-tpl:hover { color: #fff; }
+.ws-tpl.on { border-color: #38bdf8; color: #7dd3fc; background: #17324a; }
+.ws-new { display: flex; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 13px; border: 1px solid #273558; background: #111a2d; text-align: left; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.ws-new.hidden { display: none; }
+.ws-new:hover { border-color: #38bdf8; background: #16223a; }
+.ws-new.main img { width: 92px; height: 92px; object-fit: contain; margin: -4px 0; }
+.ws-new b { display: block; font-size: 13.5px; color: #fff; line-height: 1.25; }
+.ws-new small { display: block; margin-top: 3px; font-size: 11.5px; color: #9fb0c8; line-height: 1.35; }
+.ws-group:focus-visible, .ws-card:focus-visible, .ws-step:focus-visible, .ws-new:focus-visible, .ws-tpl:focus-visible, .ws-swatch:focus-visible { outline: 2px solid #7dd3fc; outline-offset: 2px; }
+
+/* Phones: the shelf becomes a strip under the bench */
+@media (max-width: 767.98px) {
+  .bench-on main { flex-direction: column-reverse; }
+  .bench-on #viewport-section { min-height: 0; }
+  #bench-panel:not(.hidden) { width: 100%; border-right: 0; border-top: 1px solid #1e293b; padding-bottom: env(safe-area-inset-bottom); }
+  .ws-shelf-head, .ws-note { display: none; }
+  #shelf-groups { display: flex; overflow-x: auto; scrollbar-width: none; padding: 6px 8px; }
+  #shelf-groups::-webkit-scrollbar, #shelf-cards::-webkit-scrollbar { display: none; }
+  .ws-group { flex: 0 0 auto; min-width: 64px; min-height: 44px; padding: 4px 8px; }
+  #shelf-cards { flex: none; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 8px; gap: 7px; }
+  .ws-card { flex: 0 0 96px; }
+  .ws-card img { width: 62px; height: 62px; }
+  .ws-card b { font-size: 10.5px; }
+  .ws-top { top: 6px; left: 6px; right: 6px; flex-direction: column; gap: 6px; }
+  .ws-guide { order: 2; width: 100%; padding: 7px 8px; }
+  .ws-gauge { width: 100%; flex-direction: row; align-items: center; padding: 6px 9px; gap: 10px; }
+  .ws-nums { gap: 9px; grid-template-columns: repeat(3, auto); }
+  .ws-nums b { font-size: 12.5px; }
+  #gauge-stab { flex: 1; min-width: 0; }
+  #gauge-stab span { font-size: 10.5px; line-height: 1.15; display: block; }
+  #gauge-stab .bar { margin-bottom: 4px; }
+  #bench-launch, #tool-test { width: auto; padding: 0 10px; }
+  #bench-launch span:last-child, #tool-test span:last-child { display: none; }
+  #bench-hint { padding-top: 6px; }
+  #bench-hint p { font-size: 12px; flex-basis: 100%; }
+  .ws-tools { top: 190px; right: 6px; padding: 3px; display: grid; grid-template-columns: 1fr 1fr; }
+  .ws-tools .btn-ui { height: 32px; min-width: 34px; }
+  #bench-actions { bottom: 6px; width: calc(100% - 12px); max-width: none; padding: 7px 9px; }
+  #bench-actions .ws-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  #bench-actions .ws-row > * { flex-shrink: 0; }
+  #bench-actions .ws-row > input[type="range"] { flex: 1 0 110px; }
+}

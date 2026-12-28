@@ -5,6 +5,8 @@ Inspired by [OpenRocket](https://openrocket.info/).
 
 **Open the app:** https://iagolirapasssos.github.io/rocketforge-3d/
 
+[![Donate](https://img.shields.io/badge/Donate-Support_RocketForge_3D-635bff?style=for-the-badge&logo=stripe&logoColor=white)](https://buy.stripe.com/14A8wO2Efb9teHd2JK04802)
+
 You can install it as an app (button **Install app** in the top bar, or "Install" / "Add to Home
 screen" in your browser menu). Once installed it also works offline.
 
@@ -12,6 +14,15 @@ The interface is in **English** (default), **Português** and **Español**.
 
 ## What it does
 
+- **A workbench to build rockets from scratch.** Click **New** and pick up a 2 L PET bottle, as you
+  would at a real table: drag the cutting line and cut it, fit the top of a second bottle as the
+  nose, slide a ring over the neck as the skirt, cut fins out of a sheet (templates, dots or
+  freehand), tape everything, put clay or coins in the nose, paint it, stand it on the launch base,
+  add water and pump. The shelf has 156 everyday materials (bottles, paper tubes, cans, pipes,
+  balls, cups, cardboard, corrugated plastic, balsa, old CDs, coins, trash bags, tapes, spray
+  paint, motors) with real shapes, sizes and weights. Every cut updates weight, balance and range,
+  a string test shows whether the rocket is stable, and the finished rocket opens in the technical
+  editor, the simulation and `.ork` files. Short on time? **Do it for me** does the next step.
 - **Free rocket design, like OpenRocket.** Build the rocket from parts: nose cone, body tubes,
   transitions, fin sets (trapezoidal, elliptical, freeform and tube fins), launch lugs, rail
   buttons, inner tubes and clustered motor mounts, centering rings, couplers, bulkheads, engine
@@ -114,6 +125,7 @@ src/
   i18n/                 translation system and en/pt/es strings
   physics/              aerodynamics, motors, atmosphere, water rockets, flight simulation
   render/               three.js scene, 3D model, textures, studio mode, 2D blueprints
+  workshop/             workbench: material catalogue, build model, 3D table, fin cutter
   ui/                   component tree, inspector panels, motor picker, telemetry, fin editor
   io/                   OpenRocket, STL, SVG, CSV, project files, 3D mesh import
 tests/                  node:test suites and fixtures

@@ -24,6 +24,27 @@ function studioBackground() {
   return gradientBg;
 }
 
+/**
+ * Rockets from the workbench are drawn with color-managed output (sRGB). The grass, the pad and
+ * the studio were painted for the older linear output, so their colors are converted to match.
+ */
+let envManaged = false;
+function matchEnvironment(managed) {
+  if (managed === envManaged) return;
+  envManaged = managed;
+  for (const group of [gfx.simEnvGroup, gfx.editorEnvGroup]) {
+    group?.traverse(o => {
+      for (const m of [].concat(o.material || [])) {
+        if (!m.color) continue;
+        m.userData.plain = m.userData.plain || m.color.clone();
+        m.color.copy(m.userData.plain);
+        if (managed) { if (m.vertexColors) m.color.setScalar(0.3); else m.color.convertSRGBToLinear(); }
+        if (m.map && !m.isPointsMaterial) { m.map.encoding = managed ? THREE.sRGBEncoding : THREE.LinearEncoding; m.map.needsUpdate = true; m.needsUpdate = true; }
+      }
+    });
+  }
+}
+
 /** Applies the look of the current mode to the scene (call after rebuilding the rocket too). */
 export function applyRenderLook() {
   if (!gfx.scene) return;
@@ -33,10 +54,11 @@ export function applyRenderLook() {
   if (gfx.photoGround) gfx.photoGround.visible = on;
   if (state.currentMode === 'editor') gfx.scene.background = on ? studioBackground() : new THREE.Color(0x070b14);
   if (gfx.envStudio) gfx.scene.environment = on ? gfx.envStudio : gfx.envDefault;
+  if (THREE.sRGBEncoding) matchEnvironment(!on && !!state.config.workbench);
   if (gfx.renderer) {
     gfx.renderer.shadowMap.enabled = true;
-    gfx.renderer.toneMappingExposure = on ? 1.0 : 1.18;
-    if (THREE.sRGBEncoding) gfx.renderer.outputEncoding = on ? THREE.sRGBEncoding : THREE.LinearEncoding;
+    gfx.renderer.toneMappingExposure = on ? 1.0 : state.config.workbench ? 0.85 : 1.18;
+    if (THREE.sRGBEncoding) gfx.renderer.outputEncoding = on || state.config.workbench ? THREE.sRGBEncoding : THREE.LinearEncoding;
   }
   // Shadows from the rocket onto the floor
   gfx.rocketInnerGroup?.traverse(o => { if (o.isMesh) { o.castShadow = on; o.receiveShadow = on; } });

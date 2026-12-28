@@ -7,6 +7,7 @@ import { draw2DView } from '../render/blueprint-2d.js';
 import { gfx } from '../render/context.js';
 import { updateSimVisuals } from '../render/flight-visuals.js';
 import { renderAllCharts } from '../ui/telemetry.js';
+import { benchScene, updateBench } from '../workshop/bench-scene.js';
 
 let lastFrameTime = performance.now();
 
@@ -23,8 +24,10 @@ export function animate() {
     }
     updateSimVisuals(state.simTime);
   }
+  const bench = benchScene();
+  if (bench) updateBench(dtReal);
   gfx.controls.update();
-  if (gfx.renderer) gfx.renderer.render(gfx.scene, gfx.camera);
+  if (gfx.renderer) gfx.renderer.render(bench || gfx.scene, gfx.camera);
 }
 
 export function onWindowResize() {

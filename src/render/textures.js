@@ -10,7 +10,7 @@ const SIZE = 512;
 const cache = new Map();
 
 /** Deterministic pseudo-random numbers so textures look the same on every load. */
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
@@ -27,7 +27,7 @@ function canvas() {
 }
 
 /** Smooth value noise in 0..1 sampled on a wrapping grid (tileable). */
-function noiseField(rand, cells) {
+export function noiseField(rand, cells) {
   const g = Array.from({ length: cells * cells }, () => rand());
   const at = (x, y) => g[((y % cells + cells) % cells) * cells + ((x % cells + cells) % cells)];
   return (u, v) => {

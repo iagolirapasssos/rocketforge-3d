@@ -12,8 +12,9 @@
 import en from './locales/en.js';
 import pt from './locales/pt.js';
 import es from './locales/es.js';
+import { WORKSHOP } from './locales/workshop.js';
 
-export const LOCALES = { en, pt, es };
+export const LOCALES = Object.fromEntries(Object.entries({ en, pt, es }).map(([k, v]) => [k, { ...v, ...WORKSHOP[k] }]));
 export const LANGUAGE_NAMES = { en: 'English', pt: 'Português', es: 'Español' };
 const STORAGE_KEY = 'rocketforge.lang';
 
@@ -29,7 +30,7 @@ export function getLanguage() {
 
 /** Translates a key. Unknown keys fall back to English, then to the key itself. */
 export function t(key, params) {
-  let s = LOCALES[current]?.[key] ?? en[key] ?? key;
+  let s = LOCALES[current]?.[key] ?? LOCALES.en[key] ?? key;
   if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (params[k] ?? m));
   return s;
 }

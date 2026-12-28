@@ -10,7 +10,7 @@ export default [
         // Browser
         window: 'readonly', document: 'readonly', performance: 'readonly', requestAnimationFrame: 'readonly',
         setTimeout: 'readonly', clearTimeout: 'readonly', Blob: 'readonly', URL: 'readonly', DOMParser: 'readonly',
-        console: 'readonly', CustomEvent: 'readonly', btoa: 'readonly', atob: 'readonly', TextDecoder: 'readonly',
+        console: 'readonly', Event: 'readonly', DOMMatrix: 'readonly', CustomEvent: 'readonly', btoa: 'readonly', atob: 'readonly', TextDecoder: 'readonly',
         DecompressionStream: 'readonly', Response: 'readonly', fetch: 'readonly', globalThis: 'readonly',
         navigator: 'readonly', location: 'readonly', matchMedia: 'readonly', localStorage: 'readonly',
         // Libraries loaded from CDNs in index.html

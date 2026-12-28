@@ -1,5 +1,6 @@
 /**
- * Application controller: global refresh, tab switching (Editor, Simulation, Telemetry) and launch.
+ * Application controller: global refresh, tab switching (Workbench, Editor, Simulation, Telemetry)
+ * and launch.
  */
 import { onWindowResize } from './loop.js';
 import { componentsOfType, getRecovery } from '../core/components.js';
@@ -15,6 +16,7 @@ import { renderComponentTree } from '../ui/component-tree.js';
 import { updateFlightPreview, updateTopHUD } from '../ui/hud.js';
 import { renderInspector } from '../ui/inspector/index.js';
 import { renderTelemetryView } from '../ui/telemetry.js';
+import { enterWorkbench, leaveWorkbench } from '../workshop/ui.js';
 
 export function syncSimControls() {
   document.getElementById('sim-ctl-elev').value = state.config.env.elevationAngle;
@@ -44,8 +46,9 @@ export function refreshAll(rerenderInsp = true) {
 }
 
 export function switchMode(mode) {
+  if (mode !== 'bench') leaveWorkbench();
   state.currentMode = mode;
-  ['editor', 'sim', 'telemetry'].forEach(m => document.getElementById(`tab-${m}`).classList.toggle('tab-active', m === mode));
+  ['bench', 'editor', 'sim', 'telemetry'].forEach(m => document.getElementById(`tab-${m}`).classList.toggle('tab-active', m === mode));
 
   const leftEditor = document.getElementById('left-panel');
   const leftSim = document.getElementById('sim-left-panel');
@@ -82,6 +85,15 @@ export function switchMode(mode) {
     setPlayBtnUI(false);
     gfx.camera.position.set(3.5, 1.8, 5.5);
     updateSimVisuals(0);
+  } else if (mode === 'bench') {
+    state.simPlaying = false;
+    leftEditor.classList.add('!hidden');
+    leftSim.classList.add('hidden'); leftSim.classList.remove('flex');
+    rightPanel.classList.add('!hidden');
+    document.getElementById('viewport-container').classList.remove('hidden');
+    document.getElementById('canvas-2d').classList.add('hidden');
+    enterWorkbench();
+    onWindowResize();
   } else {
     state.simPlaying = false;
     runFlightSimulation();

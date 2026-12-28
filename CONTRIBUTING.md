@@ -46,6 +46,14 @@ Then open the app and use the part you changed, in at least one language other t
 5. Map it in `src/io/openrocket.js` if OpenRocket has an equivalent.
 6. Add `comp.<type>` and any new labels to the three locale files, and a test in `tests/`.
 
+### Add a workbench material
+
+1. Add it to the catalogue in `src/workshop/catalog.js` with its real outline (`profile`, in cm)
+   and the weight of the whole object in grams. Cuts are slices of that outline.
+2. Add its name as `kit.<id>` in the three languages in `src/i18n/locales/workshop.js`.
+3. If no existing look fits, draw one in `src/render/kit-textures.js` or `src/render/kit-models.js`.
+   Use invented labels, never real brands.
+
 ### Add a language
 
 1. Copy `src/i18n/locales/en.js` to `src/i18n/locales/<code>.js` and translate the values.

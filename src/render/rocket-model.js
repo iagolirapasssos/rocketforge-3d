@@ -13,6 +13,8 @@ import { analyzeFinGeometry } from '../physics/fin-geometry.js';
 import { gfx } from './context.js';
 import { makePBRMaterial } from './materials.js';
 import { applyRenderLook } from './photo-mode.js';
+import { buildBand, buildFin, buildGuide, buildLiquid, buildPiece, buildWeight } from './kit-models.js';
+import { getItem } from '../workshop/catalog.js';
 
 const M = 1 / 100; // cm -> m
 const DEG = Math.PI / 180;
@@ -59,7 +61,20 @@ export function rebuildRocketMesh() {
   gfx.waterMesh = null;
   if (isLiquid) {
     const vessel = findPressureVessel(layout);
-    if (vessel) {
+    const kitPiece = vessel?.comp.kit && kitPieces(layout.items).has(vessel.comp.kit.pid) ? layout.items.find(i => i.comp.kit?.pid === vessel.comp.kit.pid && i.comp.kit.own) : null;
+    if (kitPiece) {
+      const { kit } = kitPiece.comp, L = kit.piece.y1 - kit.piece.y0;
+      const full = Math.min(0.97, (cfg.pet.waterPct / 100) * cfg.pet.volumeL / getItem(kit.piece.item).vol);
+      // The group starts at the mouth, so the liquid level drops toward it while it is used up.
+      const liquid = buildLiquid(kit.piece, full, cfg.propulsionMode);
+      liquid.scale.setScalar(M);
+      liquid.position.y = L / 2 * M;
+      gfx.waterMesh = new THREE.Group();
+      gfx.waterMesh.add(liquid);
+      gfx.waterMesh.position.y = yOf(kitPiece.x0 - kit.from + L);
+      gfx.waterMesh.traverse(o => { o.userData.noExport = true; });
+      group.add(gfx.waterMesh);
+    } else if (vessel) {
       const R = vessel.foreD / 2 * M, Lv = vessel.length * M;
       const wH = Math.max(0.015, Lv * (cfg.pet.waterPct / 100) * 0.88);
       const wGeo = new THREE.CylinderGeometry(R * 0.86, R * 0.84, wH, 32);
@@ -142,10 +157,52 @@ export function rebuildRocketMesh() {
 
 /** Draws a stack of body parts (the rocket, or one pod) and everything attached to them. */
 function buildStack(items, group, ctx) {
+  const real = kitPieces(items);
   for (const it of items) {
-    buildBody(it, group, ctx);
+    const kit = it.comp.kit;
+    if (kit?.stub && it.length < 0.1) { /* an open front: nothing to draw */ }
+    else if (kit && real.has(kit.pid)) { if (kit.own) buildKitPiece(it, group, ctx); drawMotor(it.comp, it.x0, it.length, it.aftD / 2, [[0, 0]], group, ctx); }
+    else buildBody(it, group, ctx);
     buildChildren(it.children, group, ctx);
   }
+}
+
+/**
+ * Pieces made on the workbench that still have the size they were built with. When someone
+ * changes one of them in the editor, that piece is drawn as a plain part again.
+ */
+function kitPieces(items) {
+  const ok = new Map();
+  for (const it of items) {
+    const k = it.comp.kit;
+    if (!k?.pid) continue;
+    const same = Math.abs(it.length - k.len) < 0.02 && Math.abs(it.foreD - k.d1) < 0.05 && Math.abs(it.aftD - k.d2) < 0.05;
+    const e = ok.get(k.pid) || { same: true, own: false };
+    ok.set(k.pid, { same: e.same && same, own: e.own || !!k.piece });
+  }
+  return new Set([...ok].filter(([, e]) => e.same && e.own).map(([id]) => id));
+}
+
+/** Adds a workbench model (built in cm) to the rocket (in meters). */
+function addKit(model, id, y, group, ctx, extra = {}) {
+  model.scale.setScalar(M);
+  model.position.y = y;
+  model.traverse(o => {
+    if (!o.isMesh) return;
+    tag(o, id, o.userData.decoration || o.renderOrder === 1 ? { ...extra, noExport: true } : extra);
+    if (ctx.cutaway && !extra.solid) for (const m of [].concat(o.material)) { if (m.userData.clear) continue; m.transparent = true; m.opacity = 0.25; m.depthWrite = false; }
+  });
+  group.add(model);
+  return model;
+}
+
+/** The real object behind a body part: a cut bottle, a paper roll, a ball... with its tape. */
+function buildKitPiece(it, group, ctx) {
+  const { kit, id } = it.comp;
+  const L = kit.piece.y1 - kit.piece.y0;
+  const front = it.x0 - kit.from; // nose end of the whole piece, hidden overlap included
+  addKit(buildPiece(kit.piece), id, ctx.yOf(front + L / 2), group, ctx);
+  if (kit.band) addKit(buildBand(getItem(kit.band.fix), kit.band.r1, kit.band.r2), id, ctx.yOf(front + kit.band.s), group, ctx, { decoration: true });
 }
 
 function buildBody(it, group, ctx) {
@@ -267,6 +324,8 @@ function addChildMesh(ch, group, ctx) {
   const yTop = yOf(ch.x0), yBot = yOf(ch.x0 + ch.length);
   const yMid = (yTop + yBot) / 2;
   const internal = (mesh, extra = {}) => { mesh.visible = cutaway; group.add(tag(mesh, k.id, { internal: true, ...extra })); };
+
+  if (k.kit && addKitChild(ch, group, ctx)) return;
 
   switch (k.type) {
     case 'finset': {
@@ -411,12 +470,46 @@ function addChildMesh(ch, group, ctx) {
   }
 }
 
+/** Fins, weights and guides from the workbench keep the look of their real material. */
+function addKitChild(ch, group, ctx) {
+  const k = ch.comp, { kit } = k;
+  if (kit.sheet && k.mode === 'freeform') {
+    const sheet = getItem(kit.sheet);
+    if (!sheet || Math.abs(sheet.thickness - k.thickness) > 0.01) return false;
+    const x0 = Math.min(0, ...k.points.map(p => p[0]));
+    for (let i = 0; i < k.count; i++) {
+      const holder = new THREE.Group();
+      const fin = buildFin(sheet, k.points, kit.color && k.color === kit.color ? kit.color : k.color !== sheet.look.tone && k.color !== '#e2e8f0' ? k.color : null);
+      addKit(fin, k.id, ctx.yOf(ch.x0 - x0), holder, { ...ctx, cutaway: false }, { finIndex: i });
+      fin.position.x = ch.parentR * M; fin.rotation.x = (k.cant || 0) * DEG;
+      holder.rotation.y = (k.rotationDeg || 0) * DEG + (i / k.count) * Math.PI * 2;
+      group.add(holder);
+    }
+    return true;
+  }
+  if (kit.weight) {
+    // Seen through clear plastic; opaque noses hide it by themselves.
+    addKit(buildWeight(getItem(kit.weight), k.mass, (k.packedDiameter || 3) / 2, k.length), k.id, ctx.yOf(ch.x0 + ch.length / 2), group, ctx, { noExport: true, solid: true });
+    return true;
+  }
+  if (kit.guide) {
+    const g = getItem(kit.guide);
+    if (Math.abs(g.length - k.length) > 0.01) return false;
+    const holder = new THREE.Group(), m = addKit(buildGuide(g), k.id, ctx.yOf(ch.x0 + ch.length / 2), holder, { ...ctx, cutaway: false });
+    m.position.x = (ch.parentR + g.diameter / 2) * M;
+    holder.rotation.y = -(k.angleDeg || 0) * DEG;
+    group.add(holder);
+    return true;
+  }
+  return false;
+}
+
 /** Gives the selected component a subtle glow so it is easy to find in the 3D view. */
 export function highlightSelection() {
   if (!gfx.rocketInnerGroup) return;
   gfx.rocketInnerGroup.traverse(o => {
-    if (!o.isMesh || !o.material || !('emissive' in o.material)) return;
+    if (!o.isMesh || !o.material) return;
     const selected = o.userData?.compId && o.userData.compId === state.selectedComp && state.currentMode === 'editor' && !state.photoMode;
-    o.material.emissive?.setHex(selected ? 0x0c4a6e : 0x000000);
+    for (const m of [].concat(o.material)) m.emissive?.setHex(selected ? 0x0c4a6e : 0x000000);
   });
 }

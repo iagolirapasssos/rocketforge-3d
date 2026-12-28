@@ -69,7 +69,7 @@ export function initLayout() {
     if (e.key === 'Escape') { closeDrawers(); closeHeaderMenu(); syncBackdrop(); }
   });
   // Changing tabs closes everything.
-  ['tab-editor', 'tab-sim', 'tab-telemetry'].forEach(id => byId(id)?.addEventListener('click', closeDrawers));
+  ['tab-bench', 'tab-editor', 'tab-sim', 'tab-telemetry'].forEach(id => byId(id)?.addEventListener('click', closeDrawers));
   // Leaving the small-screen layout closes the drawers so nothing stays hidden off screen.
   window.addEventListener('resize', () => { if (!isNarrow(1024)) closeDrawers(); });
 }

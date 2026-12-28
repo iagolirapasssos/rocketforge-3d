@@ -35,6 +35,7 @@ export function exportSTL(scope) {
     m.updateWorldMatrix(true, false);
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
     if (scope !== 'fin') g.applyMatrix4(m.matrixWorld);
+    else { const k = m.getWorldScale(new THREE.Vector3()).x; g.scale(k, k, k); }
     g.scale(1000, 1000, 1000); // meters -> millimeters (1:1)
     tris += g.attributes.position.count / 3;
     return g;

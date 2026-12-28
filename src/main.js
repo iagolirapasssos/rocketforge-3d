@@ -14,6 +14,7 @@ import { initLayout } from './ui/layout.js';
 import { initModalFinEditorEvents } from './ui/fin-editor.js';
 import { bindModalCloseButtons } from './ui/modals.js';
 import { renderTelemetryView } from './ui/telemetry.js';
+import { initWorkbench } from './workshop/ui.js';
 
 function start() {
   applyTranslations(document);
@@ -28,7 +29,10 @@ function start() {
   initPWA();
   initDownloads();
   initLayout();
+  initWorkbench();
 
+  // The workbench replaced the design.
+  window.addEventListener('rf:designloaded', () => { refreshAll(); setEditorCamera('iso'); });
   // Re-render everything built from code when the language changes.
   window.addEventListener('rf:languagechange', () => {
     refreshAll();

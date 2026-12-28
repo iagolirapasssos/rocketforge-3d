@@ -1,0 +1,138 @@
+// Workbench: cutting, fitting and turning a build into a rocket design.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { computeRocketPhysics } from '../src/physics/rocket-physics.js';
+import { runFlightSimulation } from '../src/physics/flight-simulation.js';
+import { loadConfig, state } from '../src/core/state.js';
+import { LOCALES } from '../src/i18n/index.js';
+import { CATALOG, GROUPS, getItem, outlineVolume } from '../src/workshop/catalog.js';
+import * as m from '../src/workshop/model.js';
+import { strokeToOutline } from '../src/workshop/fin-cutter.js';
+
+const fly = (doc) => { loadConfig(m.compile(doc)); const a = { ...computeRocketPhysics() }; return { a, s: runFlightSimulation().simSummary }; };
+const stability = (doc) => fly(doc).a.stabilityRef;
+function buildAll(first) {
+  const doc = m.emptyDoc();
+  m.addBody(doc, first);
+  for (let i = 0; i < 8 && m.nextStep(doc); i++) m.doStep(doc, m.nextStep(doc));
+  return doc;
+}
+
+test('the catalogue is complete: unique ids, known groups, a name in every language', () => {
+  assert.ok(CATALOG.length >= 150);
+  assert.equal(new Set(CATALOG.map(i => i.id)).size, CATALOG.length);
+  for (const i of CATALOG) {
+    assert.ok(GROUPS.some(g => g.id === i.group), i.id);
+    for (const l of Object.values(LOCALES)) assert.ok(l[`kit.${i.id}`], i.id);
+  }
+});
+
+test('bottles hold their volume and match manufacturer sizes', () => {
+  for (const b of CATALOG.filter(i => i.bottle)) assert.ok(Math.abs(outlineVolume(b.profile) / (b.vol * 1000) - 1.03) < 0.01, b.id);
+  // Data sheets: 1.5 L 317 x 94.4 mm, 1 L 259 x 80 mm, 0.5 L class about 200 mm tall.
+  assert.ok(Math.abs(getItem('pet15').H - 31.7) < 3.2);
+  assert.ok(Math.abs(getItem('pet1').H - 25.9) < 1.5);
+  assert.ok(Math.abs(getItem('pet2').H - 31.5) < 1.5);
+});
+
+test('cutting keeps the material: both parts weigh and measure the same as the whole', () => {
+  for (const id of ['pet2', 'pet600', 'towelRoll', 'snackCan', 'foamCone', 'sodaCan']) {
+    const doc = m.emptyDoc();
+    const p = m.addBody(doc, id, { loose: true });
+    const whole = m.pieceInfo(p);
+    const [a, b] = m.cutPiece(doc, p.id, whole.L * 0.4).map(q => m.pieceInfo(q));
+    assert.ok(Math.abs(a.L + b.L - whole.L) < 0.02, id);
+    assert.ok(Math.abs(a.mass + b.mass - whole.mass) / whole.mass < 0.02, `${id} ${a.mass + b.mass} ${whole.mass}`);
+    assert.equal(doc.loose.length, 2);
+  }
+});
+
+test('the top of a bottle fits over the base of another, and a ring covers the neck', () => {
+  const doc = buildAll('pet2');
+  const lay = m.layoutStack(doc, doc.stack);
+  assert.equal(lay.items.length, 3);
+  assert.equal(lay.items[1].joint.outer, 'a');
+  assert.ok(lay.items[1].joint.overlap > 2 && lay.items[1].joint.overlap < 8);
+  assert.equal(lay.items[2].joint.outer, 'b');
+  assert.ok(lay.items[2].joint.overlap > 8);
+  assert.ok(lay.length > 35 && lay.length < 60);
+});
+
+test('step by step builds fly, and balancing makes them stable', () => {
+  for (const id of ['pet2', 'pet3', 'pet600', 'water15', 'towelRoll', 'kraftMid', 'mailTube', 'snackCan']) {
+    const doc = buildAll(id);
+    assert.deepEqual(m.issues(doc), [], id);
+    if (stability(doc) < 1.2) assert.ok(m.balanceWeight(doc, stability) > 0, id);
+    const { a, s } = fly(doc);
+    assert.ok(a.stabilityRef >= 1.2, `${id} ${a.stabilityRef}`);
+    assert.ok((state.config.propulsionMode === 'solid' ? s.apogeeAlt : s.range) > 15, `${id} ${s.range} ${s.apogeeAlt}`);
+  }
+});
+
+test('the design weighs what is on the bench', () => {
+  const doc = buildAll('pet2');
+  const pieces = doc.stack.reduce((sum, id) => sum + m.pieceInfo(doc.pieces[id]).mass, 0);
+  const { a } = fly(doc);
+  const extra = doc.weights[0].grams + a.parts.filter(p => p.type === 'finset').reduce((sum, p) => sum + p.mass, 0);
+  assert.ok(Math.abs(a.totalMassDry - pieces - extra) < 15, `${a.totalMassDry} ${pieces + extra}`);
+});
+
+test('water needs an uncut bottle and motors an open tube', () => {
+  const doc = m.emptyDoc();
+  m.addBody(doc, 'towelRoll'); doc.power.kind = 'water';
+  assert.deepEqual(m.issues(doc), ['bottle']);
+  Object.assign(doc.power, { kind: 'motor', motor: 'Estes C6' });
+  assert.deepEqual(m.issues(doc), []);
+  const thin = m.emptyDoc();
+  m.addBody(thin, 'pvc20'); Object.assign(thin.power, { kind: 'motor', motor: 'Estes F15' });
+  assert.deepEqual(m.issues(thin), ['motorFit']);
+});
+
+test('random builds never break the simulator', () => {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const any = (list) => list[Math.floor(rnd() * list.length)];
+  const of = (k) => CATALOG.filter(i => i.kind === k);
+  for (let n = 0; n < 150; n++) {
+    const doc = m.emptyDoc();
+    for (let i = 0; i < 4; i++) { const p = m.addBody(doc, any(of('body')).id); if (rnd() < 0.5 && m.canCut(p)) m.cutPiece(doc, p.id, rnd() * 40); }
+    for (const id of [...doc.loose]) { if (rnd() < 0.7) m.attach(doc, id, Math.floor(rnd() * 4)); else if (rnd() < 0.5) m.attachSide(doc, id, 1 + Math.floor(rnd() * 4)); }
+    if (!doc.stack.length) continue;
+    m.addFins(doc, { sheet: any(of('sheet')).id, points: m.finFromTemplate(any(Object.keys(m.FIN_TEMPLATES)), 3 + rnd() * 9, 2 + rnd() * 8), count: 2 + Math.floor(rnd() * 5) });
+    m.addWeight(doc, any(of('weight')).id); m.addWeight(doc, any(of('weight')).id);
+    const c = any(of('chute')); doc.chute = { item: c.id, size: c.size };
+    doc.guide = any(of('guide')).id;
+    m.doStep(doc, 'power');
+    for (const s of doc.sides) s.motor = true;
+    const { a, s } = fly(doc);
+    for (const v of [a.totalMassDry, a.cgDry, a.cp, a.stabilityRef, s.range, s.apogeeAlt]) assert.ok(Number.isFinite(v), JSON.stringify(doc.stack.map(id => doc.pieces[id])));
+    assert.ok(a.totalMassDry > 0);
+  }
+});
+
+test('a freehand stroke becomes a fin that touches the body', () => {
+  const stroke = Array.from({ length: 60 }, (_, i) => [i / 59 * 9, Math.sin(Math.PI * i / 59) * 6]);
+  const out = strokeToOutline(stroke);
+  assert.ok(out.length >= 4 && out.length <= 24);
+  assert.equal(out[0][1], 0); assert.equal(out[out.length - 1][1], 0);
+  assert.ok(Math.abs(m.finMetrics(out).root - 9) < 0.1);
+  assert.equal(strokeToOutline([[0, 0], [0.2, 0.1], [0.3, 0], [0.4, 0]]), null);
+});
+
+test('a workbench rocket survives an OpenRocket .ork round trip', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { window } = new JSDOM('');
+  globalThis.DOMParser = window.DOMParser; globalThis.XMLSerializer = window.XMLSerializer;
+  const { buildOrk, parseOrk } = await import('../src/io/ork-format.js');
+  for (const id of ['pet2', 'towelRoll']) {
+    const cfg = m.compile(buildAll(id));
+    loadConfig(cfg);
+    const before = { ...computeRocketPhysics() };
+    const built = buildOrk(state.config);
+    const back = parseOrk(built.xml, {}, cfg);
+    back.propulsionMode = cfg.propulsionMode; // OpenRocket files have no water propulsion
+    loadConfig(back);
+    const after = computeRocketPhysics();
+    for (const k of ['totalLength', 'totalMassDry', 'cgDry', 'cp', 'CN_total']) assert.ok(Math.abs(after[k] - before[k]) <= Math.max(0.3, 0.02 * Math.abs(before[k])), `${id} ${k}: ${before[k]} -> ${after[k]}`);
+  }
+});
