@@ -191,3 +191,12 @@ test('fins mold to the shoulder of the bottle, with no skirt', () => {
   m.doStep(flat, 'skirt');
   assert.ok(!m.canMold(flat, body.id));
 });
+
+test('a nose or a shoulder has no step where it meets its own straight wall', () => {
+  const cfg = m.compile(buildAll('pet2')), list = cfg.components.filter(c => ['nosecone', 'bodytube', 'transition'].includes(c.type));
+  list.slice(1).forEach((c, i) => {
+    const a = list[i];
+    if (a.kit.pid !== c.kit.pid) return;
+    assert.ok(Math.abs((a.aftDiameter ?? a.diameter) - (c.foreDiameter ?? c.diameter)) < 0.02, `${a.type} ${a.diameter ?? a.aftDiameter} -> ${c.type}`);
+  });
+});

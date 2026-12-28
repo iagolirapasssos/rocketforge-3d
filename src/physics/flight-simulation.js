@@ -182,8 +182,9 @@ export function runFlightSimulation(envOverride = null) {
     const conf = configFor(lowestStage, boostersOn);
     if (isLiquid) {
       const s = samplePETAt(petThermo, time);
-      const mass = conf.mass / 1000 + s.waterMassKg;
-      const cg = (conf.moment + s.waterMassKg * 1000 * (aero0.cgProp ?? aero0.cgDry)) / (mass * 1000);
+      const gas = s.gasMassKg || 0, load = s.waterMassKg + gas;
+      const mass = conf.mass / 1000 + load;
+      const cg = (conf.moment + load * 1000 * (aero0.cgProp ?? aero0.cgDry)) / (mass * 1000);
       return { thrust: s.thrust, mass, cg, conf, waterFrac: s.waterFrac, nozzleArea: 0 };
     }
     let thrust = 0, mass = conf.mass, moment = conf.moment, nozzleArea = 0;

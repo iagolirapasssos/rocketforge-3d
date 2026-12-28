@@ -48,7 +48,9 @@ bounding box). Projects saved with **Save** (`src/io/project.js`) include these 
 - `rocket-physics.js`: mass, CG and Barrowman CNα/CP for every part, stability in calibers,
   drag coefficient.
 - `motor-thrust.js` and `src/data/motors.js`: thrust curves from ThrustCurve.org and `.eng` files.
-- `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets.
+- `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets. After the
+  liquid is gone, the gas left in the bottle blows out as an isentropic flow through the neck
+  (choked, then subsonic), so its push depends on the volume and pressure of the bottle.
 - `atmosphere.js`: ISA standard atmosphere.
 - `flight-simulation.js`: RK4 integration with launch rod, wind, drag, parachute deployment
   (apogee, motor delay or altitude) and landing. Phases: `water`, `co2`, `thrust`, `coast`,

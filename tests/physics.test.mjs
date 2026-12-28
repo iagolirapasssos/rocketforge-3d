@@ -1,8 +1,9 @@
 // Physics regression tests.
 // 1. Every scenario must match tests/fixtures/physics-golden.json (rebuild it with
 //    `node tests/update-golden.mjs` only after a deliberate physics change).
-// 2. Water and vinegar rockets must stay close to the original single-file app
-//    (tests/fixtures/original-app.json). Since version 2.1 the drag follows OpenRocket's model
+// 2. Water and vinegar rockets must weigh and balance as in the original single-file app
+//    (tests/fixtures/original-app.json). Their flights are not compared since version 2.4.1: the
+//    original gave every bottle the same 65 ms gas pulse, whatever its volume. Since version 2.1 the drag follows OpenRocket's model
 //    part by part (validated against OpenRocket's own examples in openrocket.test.mjs), which moves
 //    these flights by a few percent. Since version 2.2 the water and vinegar examples use realistic
 //    parts (thin PET, light fins, a skirt over the bottle neck), so this check flies the original
@@ -15,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { state, loadConfig } from '../src/core/state.js';
 import { PRESETS } from '../src/data/presets.js';
 import { runFlightSimulation } from '../src/physics/flight-simulation.js';
+import { computePETThermodynamics } from '../src/physics/water-rocket.js';
 import { computeRocketPhysics } from '../src/physics/rocket-physics.js';
 import { SCENARIOS } from './scenarios.mjs';
 import { runScenario } from './run-scenario.mjs';
@@ -33,16 +35,33 @@ for (const s of SCENARIOS) {
 const near = (a, b, tol) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 
 for (const id of ['coca_vinegar', 'coca_water', 'pet_600', 'mobfog']) {
-  test(`${id} flies like the original app (within 6%)`, () => {
+  test(`${id} weighs and balances like the original app`, () => {
     const now = runScenario(SCENARIOS.find(s => s.name === `${id} default`), originalDesigns);
     const before = original[`${id} default`];
-    for (const k of ['apogeeAlt', 'maxVel', 'flightTime']) {
-      assert.ok(near(now.summary[k], before.summary[k], 0.06), `${k}: ${now.summary[k]} vs ${before.summary[k]}`);
-    }
     assert.ok(near(now.aero.totalMassWet, before.aero.totalMassWet, 0.02));
     assert.ok(Math.abs(now.aero.stabilityWet - before.aero.stabilityWet) < 0.15, `stability ${now.aero.stabilityWet} vs ${before.aero.stabilityWet}`);
   });
 }
+
+test('the gas left in the bottle pushes as much as its own mass and energy allow', () => {
+  const blow = (mode, volumeL, nozzleMm) => {
+    loadConfig(PRESETS.coca_water);
+    state.config.propulsionMode = mode;
+    Object.assign(state.config.pet, { volumeL, nozzleMm, waterPct: 30, pressurePSI: 150 });
+    const tb = computePETThermodynamics().table.filter(p => p.waterMassKg === 0);
+    const time = tb.at(-1).t - tb[0].t, mass = tb[0].gasMassKg - tb.at(-2).gasMassKg;
+    const impulse = tb.slice(1).reduce((s, p, i) => s + (p.thrust + tb[i].thrust) / 2 * (p.t - tb[i].t), 0);
+    return { time, mass, impulse };
+  };
+  for (const [mode, gamma, R] of [['pet', 1.4, 287.05], ['vinegar', 1.29, 188.9]]) {
+    const small = blow(mode, 2, 21.5), big = blow(mode, 8, 21.5), wide = blow(mode, 2, 40);
+    assert.ok(near(big.impulse, 4 * small.impulse, 0.05), 'four times the gas, four times the impulse');
+    assert.ok(near(wide.impulse, small.impulse, 0.08), 'a wider neck empties the bottle sooner, not harder');
+    assert.ok(near(small.time / wide.time, (40 / 21.5) ** 2, 0.1));
+    const limit = Math.sqrt(2 * gamma * R / (gamma - 1) * 298.15);
+    for (const b of [small, big]) assert.ok(b.impulse < b.mass * limit && b.impulse > b.mass * limit * 0.35, `${mode}: ${b.impulse / b.mass} m/s, limit ${limit}`);
+  }
+});
 
 test('every example rocket flies and lands', () => {
   for (const id of Object.keys(PRESETS)) {
