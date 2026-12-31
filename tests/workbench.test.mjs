@@ -156,3 +156,47 @@ test('a project saved by version 2.3.0 keeps its mass, and the bottle mass now w
   state.config.pet.dryMassG += 50;
   assert.ok(Math.abs(computeRocketPhysics().totalMassDry - total - 50) < 0.05);
 });
+
+test('fins mold to the shoulder of the bottle, with no skirt', () => {
+  const doc = m.emptyDoc();
+  const body = m.addBody(doc, 'pet2'), nose = m.addBody(doc, 'printedBig', { loose: true });
+  m.attach(doc, nose.id, 0);
+  doc.power.kind = 'water';
+  assert.ok(m.canMold(doc, body.id));
+  assert.equal(m.nextStep(doc), 'skirt');
+  doc.noSkirt = true;
+  assert.equal(m.nextStep(doc), 'fins', 'the skirt can be skipped');
+  const { root, span } = m.finSizeFor(doc, body.id, true), points = m.finFromTemplate('swept', root, span);
+  m.addFins(doc, { sheet: 'printed2', points, molded: true });
+  delete doc.noSkirt;
+  assert.ok(!m.buildSteps(doc).some(s => s.id === 'skirt'), 'molded fins take its place');
+
+  // The fin ends before the mouth and its root is the real outline of the bottle.
+  const lay = m.layoutStack(doc, doc.stack), place = m.finPlace(doc, doc.fins[0], lay), it = lay.items[1];
+  assert.ok(Math.abs(place.x + place.root - (lay.length - 3)) < 0.01);
+  for (const [s, y] of place.line) assert.ok(Math.abs(it.info.rAt(place.x + s - it.x) - it.info.rMax - y) < 0.02);
+  assert.ok(place.line.at(-1)[1] < -3);
+
+  const molded = fly(doc), fin = state.aeroMetrics.finsets[0].geom;
+  assert.ok(fin.area > fin.liftArea * 1.1 && Math.abs(fin.liftArea - m.finMetrics(points).area) < 0.1);
+  assert.ok(Math.abs(fin.depth + place.line.at(-1)[1]) < 0.05, 'the simulator sees the same curve');
+
+  // The same fin on the straight wall sits further forward and steers less.
+  const flat = JSON.parse(JSON.stringify(doc)); delete flat.fins[0].molded;
+  const straight = fly(flat);
+  assert.ok(molded.a.stabilityRef > straight.a.stabilityRef + 0.3);
+  assert.ok(molded.a.totalMassDry > straight.a.totalMassDry, 'the part that reaches the body weighs too');
+
+  // With a skirt behind the bottle there is nothing to mold to.
+  m.doStep(flat, 'skirt');
+  assert.ok(!m.canMold(flat, body.id));
+});
+
+test('a nose or a shoulder has no step where it meets its own straight wall', () => {
+  const cfg = m.compile(buildAll('pet2')), list = cfg.components.filter(c => ['nosecone', 'bodytube', 'transition'].includes(c.type));
+  list.slice(1).forEach((c, i) => {
+    const a = list[i];
+    if (a.kit.pid !== c.kit.pid) return;
+    assert.ok(Math.abs((a.aftDiameter ?? a.diameter) - (c.foreDiameter ?? c.diameter)) < 0.02, `${a.type} ${a.diameter ?? a.aftDiameter} -> ${c.type}`);
+  });
+});

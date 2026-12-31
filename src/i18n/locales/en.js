@@ -514,6 +514,7 @@ export default {
   'insp.clusterRotation': 'Cluster rotation',
   'insp.clusterScale': 'Tube spacing',
   'insp.cordLength': 'Cord length',
+  'insp.molded': 'Follow the curve of the body',
   'insp.crossSection': 'Cross section',
   'insp.deployDelay': 'Delay after the event',
   'insp.filled': 'Solid (filled)',

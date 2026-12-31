@@ -48,7 +48,9 @@ bounding box). Projects saved with **Save** (`src/io/project.js`) include these 
 - `rocket-physics.js`: mass, CG and Barrowman CNα/CP for every part, stability in calibers,
   drag coefficient.
 - `motor-thrust.js` and `src/data/motors.js`: thrust curves from ThrustCurve.org and `.eng` files.
-- `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets.
+- `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets. After the
+  liquid is gone, the gas left in the bottle blows out as an isentropic flow through the neck
+  (choked, then subsonic), so its push depends on the volume and pressure of the bottle.
 - `atmosphere.js`: ISA standard atmosphere.
 - `flight-simulation.js`: RK4 integration with launch rod, wind, drag, parachute deployment
   (apogee, motor delay or altitude) and landing. Phases: `water`, `co2`, `thrust`, `coast`,
@@ -64,6 +66,12 @@ the length, diameter, wall and material set in the editor, and `rocket-model.js`
 object only while the part is still as it was built. The parts of the pressure bottle share
 `pet.dryMassG`, so the empty bottle mass of the propulsion panel is what the bottle weighs.
 `keepTuning()` in `src/workshop/model.js` carries propulsion settings back to the bench.
+
+Molded fins (`molded: true` on a fin set) follow the body behind the tube they are attached to.
+`layoutRocket()` gives them their root line (`setRootLine` in `src/core/shapes.js`), and
+`finOutline()` returns the whole surface, including the part below the widest radius: that part
+weighs and rubs the air but adds no lift (`liftArea` in `fin-geometry.js`). In `.ork` files the
+points below the body are written as they are, so OpenRocket shows the same fin.
 
 `tests/editor-bench.test.mjs` opens the real panels on workbench rockets and moves every control:
 a new control that does nothing to the rocket makes it fail.

@@ -22,7 +22,8 @@ The interface is in **English** (default), **Português** and **Español**.
   balls, cups, cardboard, corrugated plastic, balsa, old CDs, coins, trash bags, tapes, spray
   paint, motors) with real shapes, sizes and weights. Every cut updates weight, balance and range,
   a string test shows whether the rocket is stable, and the finished rocket opens in the technical
-  editor, the simulation and `.ork` files. Short on time? **Do it for me** does the next step.
+  editor, the simulation and `.ork` files. Fins can also be molded to the shoulder of the bottle, so
+  the rocket needs no skirt. Short on time? **Do it for me** does the next step.
 - **Free rocket design, like OpenRocket.** Build the rocket from parts: nose cone, body tubes,
   transitions, fin sets (trapezoidal, elliptical, freeform and tube fins), launch lugs, rail
   buttons, inner tubes and clustered motor mounts, centering rings, couplers, bulkheads, engine

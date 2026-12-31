@@ -12,7 +12,8 @@
  * Child positions follow OpenRocket: `positionRef` is 'top' | 'middle' | 'bottom' | 'absolute'
  * and a positive `offset` always moves the part toward the tail.
  */
-import { upgradeBenchPart } from './bench-parts.js';
+import { isAsBuilt, upgradeBenchPart } from './bench-parts.js';
+import { freeOutline, noseRadiusAt, setRootLine, transitionRadiusAt } from './shapes.js';
 
 export const FORMAT_VERSION = 3;
 
@@ -416,7 +417,38 @@ function layoutStack(list, xStart, assets, depth) {
  * { comp, x0, length, parentR, parentInnerR, outerR?, innerR?, depth, children, pods?, radial? }.
  */
 export function layoutRocket(config, assets = {}) {
-  return layoutStack(config.components, 0, assets, 0);
+  const layout = layoutStack(config.components, 0, assets, 0);
+  for (const it of layout.items) for (const e of it.children) if (e.comp.type === 'finset') setRootLine(e.comp, e.comp.molded ? bodyLine(layout, e) : null);
+  return layout;
+}
+
+/** Radius (cm) of the outside of a laid-out body at x; parts still as they left the workbench use their real outline. */
+function skinRadius(it, x) {
+  const { comp: c, x0, length: L } = it, s = Math.max(0, Math.min(L, x - x0));
+  if (c.type === 'bodytube') return it.aftD / 2;
+  const o = c.kit?.outline;
+  if (o && isAsBuilt(c)) { const k = s / L * (o.length - 1), i = Math.min(o.length - 2, Math.floor(k)); return o[i] + (o[i + 1] - o[i]) * (k - i); }
+  if (c.type === 'nosecone') return noseRadiusAt(c.profile, c.flipped ? 1 - s / L : s / L, Math.max(it.foreD, it.aftD) / 2, L, c.shapeParameter);
+  return transitionRadiusAt(c.shape || 'conical', L > 0 ? s / L : 0, it.foreD / 2, it.aftD / 2, c.shapeParameter);
+}
+
+/** The skin under the root of a fin set, as the root line of molded fins (see shapes.js). */
+export function bodyLine(layout, entry) {
+  const free = freeOutline(entry.comp), start = free[0][0], end = free[free.length - 1][0];
+  // Workbench fins are placed by the front of their outline, the others by the front of the root.
+  const front = entry.x0 - (entry.comp.kit?.sheet ? Math.min(0, ...free.map(p => p[0])) : 0);
+  const n = Math.max(8, Math.round((end - start) * 3));
+  const line = Array.from({ length: n + 1 }, (_, i) => {
+    const s = start + (end - start) * i / n, x = front + s;
+    const it = layout.items.find(k => x <= k.x0 + k.length + 1e-6) || layout.items[layout.items.length - 1];
+    return [+s.toFixed(3), +Math.min(0, skinRadius(it, x) - entry.parentR).toFixed(3)];
+  });
+  return line.some(p => p[1] < -0.05) ? line : null;
+}
+
+/** True when the body gets narrower under these fins, so molding them makes a difference. */
+export function canMoldFins(layout, id) {
+  return !!layout?.items.some(it => it.children.some(e => e.comp.id === id && e.comp.type === 'finset' && bodyLine(layout, e)));
 }
 
 /** Calls fn(entry, parentEntry) for every child entry in a layout (recursively, pods included). */

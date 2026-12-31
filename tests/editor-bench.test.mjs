@@ -149,6 +149,7 @@ function move(id) {
 const BUILDS = {
   'water bottle': () => bench('pet2', 'water', (d) => { d.guide = CATALOG.find(i => i.kind === 'guide').id; const c = CATALOG.find(i => i.kind === 'chute' && !i.streamer); d.chute = { item: c.id, size: c.size }; }),
   'vinegar bottle': () => bench('pet15', 'vinegar'),
+  'bottle with molded fins and no skirt': () => bench('pet2', 'water', (d) => { m.discard(d, d.stack.at(-1)); d.fins = []; m.doStep(d, 'fins'); }),
   'cardboard tube with a motor': () => bench('towelRoll'),
   'can with a motor': () => bench('snackCan'),
 };

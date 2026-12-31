@@ -84,14 +84,15 @@ const FIN_COUNT_FACTOR = [1, 1, 1, 1, 1, 0.948, 0.913, 0.854, 0.81, 0.75];
  */
 export function finSetAero(fin, geom, x0, parentR, Dref, mach = 0.1) {
   const S = geom.span;
-  if (S <= 0 || geom.area <= 0) return { cn: 0, x: x0 };
+  if (S <= 0 || !((geom.liftArea ?? geom.area) > 0)) return { cn: 0, x: x0 };
   const Aref = Math.PI * (Dref / 2) ** 2;
-  const aspect = (2 * S * S) / geom.area;
+  const area = geom.liftArea ?? geom.area;
+  const aspect = (2 * S * S) / area;
   // Mid-chord sweep angle from the outline.
   const tipMid = geom.tipLeadX + geom.tipChord / 2, rootMid = geom.rootChord / 2;
   const sweepMid = Math.atan2(tipMid - rootMid, S);
   const beta = Math.sqrt(Math.max(0.05, 1 - Math.min(0.95, mach) ** 2));
-  const cnOne = (2 * Math.PI * aspect * (geom.area / Aref)) / (2 + Math.sqrt(4 + (beta * aspect / Math.cos(sweepMid)) ** 2));
+  const cnOne = (2 * Math.PI * aspect * (area / Aref)) / (2 + Math.sqrt(4 + (beta * aspect / Math.cos(sweepMid)) ** 2));
   const n = fin.count || 3;
   const kInterference = 1 + parentR / (S + parentR);
   const cn = cnOne * (n / 2) * (FIN_COUNT_FACTOR[Math.min(9, n)] ?? 0.75) * kInterference;
@@ -436,7 +437,7 @@ export function analyzeStack(cfg, layout, { stages = null, boosters = true, isVe
       finsets.push({ id: c.id, geom, x0: e.x0, parentR: e.parentR, cn: fa.cn * scale, count: c.count });
       if (!noDrag) {
         const lead = Math.atan2(geom.tipLeadX, geom.span);
-        drag.fins.push({ count: (c.count || 3) * scale, area: geom.area, span: geom.span, mac: geom.mac, thickness: (c.thickness ?? 3) / 10, cross: c.crossSection || 'square', rough, cosLead2: Math.cos(lead) ** 2 });
+        drag.fins.push({ count: (c.count || 3) * scale, area: geom.area, span: geom.span, depth: geom.depth, mac: geom.mac, thickness: (c.thickness ?? 3) / 10, cross: c.crossSection || 'square', rough, cosLead2: Math.cos(lead) ** 2 });
       }
     } else if (c.type === 'tubefinset') {
       // Tube fins: ring-airfoil normal force (Ribner), CP at quarter chord.

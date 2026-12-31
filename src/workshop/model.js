@@ -5,9 +5,10 @@
  *   pieces: { [id]: { id, item, y0, y1, flip, cap, label, finish, slide, x?, z? } },
  *   stack: [ids from nose to tail], loose: [ids on the bench],
  *   sides: [{ id, stack: [ids], count, on: pieceId, motor }],
- *   fins:  [{ id, sheet, color, points, count, on: pieceId, offset, angle }],
+ *   fins:  [{ id, sheet, color, points, count, on: pieceId, offset, angle, molded }],
  *   weights: [{ id, item, grams }], chute: { item, size } | null, guide: itemId | null,
  *   fix: itemId of the tape or glue in use,
+ *   noSkirt: true when the builder chose molded fins instead of a skirt,
  *   power: { kind: 'water' | 'vinegar' | 'motor' | null, waterPct, psi, motor, delay, spliced },
  *   tuned: { bottle, pet, motor, finish } settings made in the editor that the bench has no tool for,
  * }
@@ -389,20 +390,52 @@ export function finFromTemplate(key, root, span) {
   return FIN_TEMPLATES[key].map(([x, y]) => [+(x * root).toFixed(2), +(y * span).toFixed(2)]);
 }
 
+/** Length left free at the mouth of a bottle, for the cap and the launcher (cm). */
+const MOUTH_FREE = 3;
+
+/** Where the fins of a piece can end, from its nose end: the mouth of a bottle stays free. */
+const finEnd = (i) => (i.hasMouth ? i.L - MOUTH_FREE : i.L);
+
+/**
+ * True when the rocket gets narrower behind the straight part of this piece, as at the shoulder of
+ * a bottle: fins can then be molded to the curve instead of needing a skirt.
+ */
+export function canMold(doc, hostId, lay = layoutStack(doc, doc.stack)) {
+  const it = lay.items.find(o => o.id === hostId);
+  if (!it || straightRange(it.piece)[1] > finEnd(it.info) - 1.5) return false;
+  const o = outside(lay.items, it.x + finEnd(it.info) - 0.05);
+  return !!o && o.r < 0.9 * it.info.rMax;
+}
+
+/** Curve of the body under a molded fin: points [along the root, depth <= 0] from front to back. */
+export function moldLine(doc, hostId, x, root, lay = layoutStack(doc, doc.stack)) {
+  const it = lay.items.find(o => o.id === hostId), n = Math.max(8, Math.round(root * 3));
+  return Array.from({ length: n + 1 }, (_, i) => {
+    const s = root * i / n;
+    return [+s.toFixed(3), +Math.min(0, (outside(lay.items, Math.min(lay.length - 0.01, x + s))?.r ?? it.info.rMax) - it.info.rMax).toFixed(3)];
+  });
+}
+
 /** Sensible fin size for the body it goes on. */
-export function finSizeFor(doc, hostId) {
+export function finSizeFor(doc, hostId, molded = false) {
   const p = doc.pieces[hostId];
   if (!p) return { root: 10, span: 7 };
+  if (molded) {
+    // From the straight wall, over the shoulder, to the start of the neck.
+    const i = pieceInfo(p), b = straightRange(p)[1];
+    return { root: +Math.max(4, Math.min(22, finEnd(i) - b + Math.max(3, i.rMax))).toFixed(1), span: +Math.max(2.5, Math.min(14, i.rMax * 2)).toFixed(1) };
+  }
   const i = pieceInfo(p), [a, b] = straightRange(p);
   const len = layoutStack(doc, doc.stack).length;
   const root = Math.max(3, Math.min(b - a, 12, Math.max(i.rMax * 2.2, len * 0.2)));
   return { root: +root.toFixed(1), span: +Math.max(2.5, Math.min(14, i.rMax * 2)).toFixed(1) };
 }
 
-export function addFins(doc, { sheet, color = null, points, count = 3, on = null }) {
+export function addFins(doc, { sheet, color = null, points, count = 3, on = null, molded = false }) {
   const host = on && doc.pieces[on] ? on : defaultFinHost(doc);
   if (!host) return null;
   const f = { id: uid('fin'), sheet, color, points, count, on: host, offset: 0, angle: 0 };
+  if (molded) f.molded = true;
   doc.fins.push(f);
   return f;
 }
@@ -492,7 +525,10 @@ function compileStack(doc, ids, { isMain }) {
     if (run.b > c1) segs.push({ type: 'taper', a: c1, b: run.b });
     segs.forEach((sg) => {
       const len = +(sg.b - sg.a).toFixed(2);
-      const d1 = +(2 * r(sg.a)).toFixed(2), d2 = +(2 * r(sg.b)).toFixed(2), d = +(2 * rRef).toFixed(2);
+      const d = +(2 * rRef).toFixed(2);
+      // Next to its own straight part a taper ends at the full diameter: the profile has no step there.
+      const joins = (x) => segs.some(o => o.type === 'tube' && (o.a === x || o.b === x));
+      const d1 = joins(sg.a) ? d : +(2 * r(sg.a)).toFixed(2), d2 = joins(sg.b) ? d : +(2 * r(sg.b)).toFixed(2);
       const common = { wallThickness: Math.max(0.1, item.wall), material: item.material, color: item.look.tone || item.look.tint || '#e2e8f0', texture: 'auto', children: [], name: '' };
       let c;
       if (sg.type === 'tube') c = { type: 'bodytube', length: len, diameter: d, style: 'tube', ...common };
@@ -501,6 +537,8 @@ function compileStack(doc, ids, { isMain }) {
         c = { type: 'nosecone', profile: shape.shape, shapeParameter: shape.p, length: len, diameter: d2, autoDiameter: false, ballast: 0, filled: info.solid, ...common };
       } else c = { type: 'transition', shape: 'conical', length: len, foreDiameter: d1, aftDiameter: d2, autoForeDiameter: false, autoAftDiameter: false, filled: info.solid, ...common };
       c.id = uid(c.type);
+      // The real curve of a shoulder or a nose, for fins molded to it.
+      const curve = sg.type === 'taper' && Array.from({ length: 21 }, (_, k) => +r(sg.a + len * k / 20).toFixed(2));
       const first = !seen.has(it.id);
       seen.add(it.id);
       if (it.id === vesselId && c.type === 'bodytube') { c.style = 'petbottle'; c.nameKey = 'part.petBottle'; }
@@ -508,7 +546,7 @@ function compileStack(doc, ids, { isMain }) {
       if (!c.nameKey && c.type !== 'nosecone') c.nameKey = `kit.${item.id}`;
       if (!visible.has(it.id)) visible.set(it.id, []);
       visible.get(it.id).push({ c, a: sg.a, b: sg.b, it });
-      c.kit = { pid: it.id, own: first, vessel: it.id === vesselId && c.type === 'bodytube', from: +(sg.a - it.x).toFixed(2), len, d1: sg.type === 'tube' ? d : c.type === 'nosecone' ? 0 : d1, d2: sg.type === 'tube' ? d : d2 };
+      c.kit = { pid: it.id, own: first, vessel: it.id === vesselId && c.type === 'bodytube', from: +(sg.a - it.x).toFixed(2), len, d1: sg.type === 'tube' ? d : c.type === 'nosecone' ? 0 : d1, d2: sg.type === 'tube' ? d : d2, ...(curve ? { outline: curve } : {}) };
       if (first) {
         c.kit.piece = { item: it.piece.item, y0: it.piece.y0, y1: it.piece.y1, flip: it.piece.flip, cap: it.piece.cap && !(it.id === vesselId), label: it.piece.label, finish: it.piece.finish };
         if (it.joint) c.kit.band = { fix: doc.fix, ...bandAt(lay.items, run.i, it.x) };
@@ -638,8 +676,9 @@ export function compile(doc) {
     if (!place) continue;
     const sh = getItem(f.sheet), met = finMetrics(f.points);
     const pts = f.points.map(([x, y]) => [+(x - met.rootStart).toFixed(3), Math.max(0, y)]);
-    put(segAt(place.x + met.root / 2, f.on), {
-      type: 'finset', nameKey: 'part.fins', mode: 'freeform', count: f.count, points: pts,
+    // Molded fins hang from the widest part of the body.
+    put(place.line && where.find(w => w.pid === f.on && w.tube) || segAt(place.x + met.root / 2, f.on), {
+      type: 'finset', ...(place.line ? { molded: true } : {}), nameKey: 'part.fins', mode: 'freeform', count: f.count, points: pts,
       rootChord: +met.root.toFixed(2), tipChord: +(met.root / 2).toFixed(2), span: met.span, sweep: +(met.root / 3).toFixed(2),
       thickness: sh.thickness, density: +(sh.gsm / sh.thickness).toFixed(1), materialType: 'bulk', material: sh.material,
       color: f.color || sh.look.tone || '#e2e8f0', texture: 'auto', rotationDeg: f.angle || 0, cant: 0, crossSection: 'square',
@@ -760,12 +799,16 @@ function mountMotor(comp, seg, bore, motor, side) {
   }
 }
 
-/** Fin position: x of the front of the root (cm from the nose) and the body radius there. */
+/** Fin position: x of the front of the root (cm from the nose), the body radius there and, for molded fins, the curve under the root. */
 export function finPlace(doc, f, lay = layoutStack(doc, doc.stack)) {
   let it = lay.items.find(o => o.id === f.on);
   if (!it) return null;
   const [a, b] = straightRange(it.piece);
   const met = finMetrics(f.points);
+  if (f.molded && canMold(doc, f.on, lay)) {
+    const x = Math.max(it.x, it.x + finEnd(it.info) - met.root - (f.offset || 0));
+    return { x, r: it.info.rMax, root: met.root, line: moldLine(doc, f.on, x, met.root, lay) };
+  }
   const x = Math.max(it.x, it.x + b - met.root - (f.offset || 0));
   return { x, r: it.info.rAt(Math.max(a, Math.min(b, x - it.x + met.root / 2))), root: met.root };
 }
@@ -800,7 +843,9 @@ export function buildSteps(doc, stability = null) {
   const main = mainBottle(doc);
   const bottleRocket = doc.power.kind !== 'motor' && !!main;
   const steps = [{ id: 'body', done: has }, { id: 'nose', done: nosed }];
-  if (bottleRocket) steps.push({ id: 'skirt', done: has && doc.stack[doc.stack.length - 1] !== main });
+  // Fins molded to the shoulder of the bottle take the place of the skirt.
+  const bare = bottleRocket && doc.stack[doc.stack.length - 1] === main && (doc.noSkirt || doc.fins.some(f => f.molded && f.on === main));
+  if (bottleRocket && !bare) steps.push({ id: 'skirt', done: has && doc.stack[doc.stack.length - 1] !== main });
   steps.push({ id: 'fins', done: doc.fins.length > 0 }, { id: 'weight', done: stability == null ? doc.weights.length > 0 : stability >= 1, optional: !bottleRocket && stability == null });
   steps.push({ id: 'power', done: has && !issues(doc).length });
   return steps;
@@ -841,8 +886,9 @@ export function doStep(doc, step) {
     case 'fins': {
       const host = defaultFinHost(doc);
       if (!host) return [];
-      const { root, span } = finSizeFor(doc, host);
-      const f = addFins(doc, { sheet: it?.bottle ? 'polionda2' : 'balsa2', color: it?.bottle ? '#2563eb' : null, points: finFromTemplate('classic', root, span), count: 3, on: host });
+      const molded = isPressureBottle(doc.pieces[host]) && canMold(doc, host);
+      const { root, span } = finSizeFor(doc, host, molded);
+      const f = addFins(doc, { molded, sheet: it?.bottle ? 'polionda2' : 'balsa2', color: it?.bottle ? '#2563eb' : null, points: finFromTemplate('classic', root, span), count: 3, on: host });
       return [f.id];
     }
     case 'weight': { const w = addWeight(doc, 'clay'); return [w.id]; }

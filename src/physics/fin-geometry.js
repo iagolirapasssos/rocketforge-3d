@@ -1,8 +1,10 @@
 /**
  * Fin geometry: area, centroid, mean aerodynamic chord (MAC) and local CP.
- * Works for trapezoidal, elliptical and freeform outlines.
+ * Works for trapezoidal, elliptical and freeform outlines, and for fins molded to a narrowing tail:
+ * those weigh and rub the air with their whole surface (area), but only the part outside the
+ * widest radius counts as lift (liftArea, MAC, CP), because the rest flies in the wake of the body.
  */
-import { finOutline } from '../core/shapes.js';
+import { finOutline, freeOutline } from '../core/shapes.js';
 
 export function analyzeFinGeometry(fins) {
   const pts = finOutline(fins);
@@ -21,7 +23,10 @@ export function analyzeFinGeometry(fins) {
   if (Math.abs(area2) > 1e-6) { cx /= (3 * area2); cy /= (3 * area2); }
   else { cx = maxX * 0.5; cy = maxY * 0.5; }
 
-  const rootChord = Math.max(0.5, Math.abs(pts[pts.length - 1][0] - pts[0][0]));
+  const free = freeOutline(fins);
+  const depth = Math.max(0, -Math.min(...pts.map(p => p[1])));
+  const liftArea = depth > 0 ? Math.abs(free.reduce((s, [x0, y0], i) => { const [x1, y1] = free[(i + 1) % free.length]; return s + x0 * y1 - x1 * y0; }, 0)) / 2 : area;
+  const rootChord = Math.max(0.5, Math.abs(free[free.length - 1][0] - free[0][0]));
   const span = Math.max(0.5, maxY);
 
   const slices = 24;
@@ -54,5 +59,5 @@ export function analyzeFinGeometry(fins) {
   }
   const tipLeadX = tipXs.length ? Math.min(...tipXs) : cx;
   const tipChord = tipXs.length ? Math.max(...tipXs) - tipLeadX : 0;
-  return { pts, area, span, rootChord, mac, cx, cy, xcpLocal, maxX, tipLeadX, tipChord, xLeadMac };
+  return { pts, area, liftArea, depth, span, rootChord, mac, cx, cy, xcpLocal, maxX, tipLeadX, tipChord, xLeadMac };
 }

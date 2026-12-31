@@ -205,6 +205,7 @@ ws.do.power|Fill it with water and pump, or fit a motor.|Encha de água e bombei
 ws.do.done|Your rocket is ready to fly.|Seu foguete está pronto para voar.|Tu cohete está listo para volar.
 ws.letsGo|Let's do it|Vamos fazer|Vamos a hacerlo
 ws.doForMe|Do it for me|Fazer para mim|Hazlo por mí
+ws.noSkirt|Molded fins, no skirt|Aletas moldadas, sem saia|Aletas moldeadas, sin falda
 ws.cutHere|Take a bottle to cut|Pegar garrafa para cortar|Tomar botella para cortar
 ws.act.cut|Cut|Cortar|Cortar
 ws.act.flip|Flip|Virar|Girar
@@ -277,6 +278,7 @@ ws.cutter.free|Draw freehand|Desenhar à mão|Dibujar a mano
 ws.cutter.freeHint|Draw the fin with one stroke, starting and ending on the body.|Desenhe a aleta em um traço só, começando e terminando no corpo.|Dibuja la aleta de un solo trazo, empezando y terminando en el cuerpo.
 ws.cutter.root|Along the body|Junto ao corpo|Junto al cuerpo
 ws.cutter.span|Sticks out|Para fora|Hacia afuera
+ws.cutter.mold|Follow the curve of the body (no skirt)|Moldar à curva do corpo (sem saia)|Seguir la curva del cuerpo (sin falda)
 ws.cutter.ok|Cut and glue|Recortar e colar|Recortar y pegar
 ws.cutter.result|{g} g in total|{g} g no total|{g} g en total
 ws.cutter.body|body of the rocket|corpo do foguete|cuerpo del cohete

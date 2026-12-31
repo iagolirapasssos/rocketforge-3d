@@ -35,24 +35,38 @@ export function computePETThermodynamics() {
     t += dt;
   }
 
-  // Phase 2: sonic pulse of the remaining compressed gas
-  const P_rem = Math.max(P_atm, P0 * Math.pow(V_air0 / V_total, gamma));
-  const dP_air0 = P_rem - P_atm;
-  const pulseDur = dP_air0 > 5000 ? 0.065 : 0;
-  for (let ta = 0; ta < pulseDur; ta += dt) {
-    const decay = Math.exp(-ta / 0.022);
-    const thrust = 1.35 * A_nozzle * dP_air0 * decay;
-    table.push({ t: t + ta, thrust, waterFrac: 0, waterMassKg: 0 });
+  // Phase 2: the compressed gas left in the bottle blows out through the neck. Isentropic blowdown,
+  // choked while the pressure is high and subsonic after that, so it depends on the volume and the neck.
+  const Rgas = isCO2 ? 188.9 : 287.05, T0 = 298.15;
+  const gasMass = P0 * V_air0 / (Rgas * T0);
+  for (const p of table) p.gasMassKg = gasMass;
+  const P_rem = Math.max(P_atm, P0 * Math.pow(V_air0 / Math.max(V_air0, V_total - V_w), gamma));
+  let pulseDur = 0;
+  if (V_w <= 1e-6 && P_rem - P_atm > 5000) {
+    const T_rem = T0 * Math.pow(P_rem / P0, (gamma - 1) / gamma), choked = Math.pow(2 / (gamma + 1), gamma / (gamma - 1));
+    const step = 1e-4;
+    let mass = gasMass;
+    for (let i = 0; i < 20000; i++) {
+      const P = P_rem * Math.pow(mass / gasMass, gamma), T = T_rem * Math.pow(mass / gasMass, gamma - 1);
+      if (P <= P_atm * 1.01) break;
+      const Pe = Math.max(P_atm, P * choked), Te = T * Math.pow(Pe / P, (gamma - 1) / gamma);
+      const ve = Math.sqrt(2 * gamma * Rgas / (gamma - 1) * (T - Te));
+      const mdot = Cd_nozzle * A_nozzle * Pe / (Rgas * Te) * ve;
+      const thrust = mdot * ve + Cd_nozzle * (Pe - P_atm) * A_nozzle;
+      if (i % 10 === 0) table.push({ t: t + i * step, thrust, waterFrac: 0, waterMassKg: 0, gasMassKg: mass });
+      mass -= mdot * step;
+      pulseDur = (i + 1) * step;
+    }
   }
   const burnTime = t + pulseDur;
-  table.push({ t: burnTime, thrust: 0, waterFrac: 0, waterMassKg: 0 });
+  table.push({ t: burnTime, thrust: 0, waterFrac: 0, waterMassKg: 0, gasMassKg: 0 });
   return { table, burnTime, peakThrust: Math.max(0, ...table.map(p => p.thrust)) };
 }
 
 export function samplePETAt(petThermo, t) {
   const tbl = petThermo.table;
   if (!tbl.length || t <= 0) return tbl[0] || { thrust: 0, waterFrac: 1, waterMassKg: 0 };
-  if (t >= petThermo.burnTime) return { thrust: 0, waterFrac: 0, waterMassKg: 0 };
+  if (t >= petThermo.burnTime) return { thrust: 0, waterFrac: 0, waterMassKg: 0, gasMassKg: 0 };
   let lo = 0, hi = tbl.length - 1;
   while (lo < hi - 1) {
     const mid = (lo + hi) >> 1;
@@ -63,6 +77,7 @@ export function samplePETAt(petThermo, t) {
   return {
     thrust: a.thrust + f * (b.thrust - a.thrust),
     waterFrac: a.waterFrac + f * (b.waterFrac - a.waterFrac),
-    waterMassKg: a.waterMassKg + f * (b.waterMassKg - a.waterMassKg)
+    waterMassKg: a.waterMassKg + f * (b.waterMassKg - a.waterMassKg),
+    gasMassKg: (a.gasMassKg || 0) + f * ((b.gasMassKg || 0) - (a.gasMassKg || 0))
   };
 }
