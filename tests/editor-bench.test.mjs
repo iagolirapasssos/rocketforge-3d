@@ -230,16 +230,17 @@ test('the best flight button finds a longer flight and applies it', () => {
 });
 
 test('the stability alert only says unstable when the CP is ahead of the CG', () => {
-  open(bench('pet2', 'water'));
-  const nose = part(c => c.type === 'nosecone'), box = el('stability-alert'), seen = new Set();
-  // More weight in the nose moves the CG forward, from no margin to plenty of it
-  for (let g = 0; g <= 400; g += 5) {
+  const alert = () => (el('stability-alert').classList.contains('hidden') ? '' : el('stability-alert').textContent);
+  const margin = () => Number(el('hud-stab').textContent.replace(' cal', ''));
+  open(bench('pet2', 'water', (d) => { d.weights = []; d.fins = []; }));
+  assert.ok(margin() < 0, `${margin()}`); assert.match(alert(), /Unstable/);
+  open(bench('pet2', 'water', (d) => { d.weights = []; }));
+  // More weight in the nose moves the CG forward, from less than 1 caliber of margin to more
+  const nose = part(c => c.type === 'nosecone'), seen = new Set();
+  for (let g = 0; g <= 100; g += 2) {
     nose.ballast = g; refreshAll();
-    const margin = Number(el('hud-stab').textContent.replace(' cal', ''));
-    const text = box.classList.contains('hidden') ? '' : box.textContent;
-    if (margin < 0) { seen.add('bad'); assert.match(text, /Unstable/, `${margin}`); }
-    else if (margin < 1) { seen.add('low'); assert.match(text, /Low stability/, `${margin}`); }
-    else if (margin <= 2.8) { seen.add('good'); assert.equal(text, '', `${margin}`); }
+    seen.add(margin() < 1);
+    if (margin() < 1) assert.match(alert(), /Low stability/, `${margin()}`); else assert.equal(alert(), '', `${margin()}`);
   }
-  assert.ok(seen.has('low') && seen.has('good'), [...seen].join());
+  assert.equal(seen.size, 2);
 });
