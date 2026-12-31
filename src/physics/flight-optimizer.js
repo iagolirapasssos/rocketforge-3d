@@ -1,28 +1,25 @@
 /**
  * Range optimizer: tries launch angles (and, for bottle rockets, the amount of liquid) and applies
  * the longest flight. It never changes the size of the rocket and never raises the pressure of a
- * water rocket. For vinegar rockets, where the mixture makes the pressure, it stays at or below
- * SAFE_PSI (or the pressure the rocket already had, when that is higher).
+ * water rocket. For vinegar rockets, where the mixture makes the pressure, it never passes what the
+ * bottle may take (bottle-limits.js).
  */
 import { state } from '../core/state.js';
-import { bakingSodaForPressure, bakingSodaForVinegar } from './propellant-chemistry.js';
+import { bakingSodaForLimit } from './bottle-limits.js';
 import { runFlightSimulation } from './flight-simulation.js';
-
-export const SAFE_PSI = 120;
 
 /** Applies the best settings found. Returns { before, after, angle, liquidPct, vinegarML, bakingSodaG }. */
 export function optimizeRange() {
   const { config } = state, { pet, env } = config;
   const mode = config.propulsionMode;
   const before = { ...runFlightSimulation().simSummary };
-  const maxPsi = Math.max(SAFE_PSI, pet.pressurePSI);
   const current = { angle: env.elevationAngle, pct: null, ml: pet.vinegarML, soda: pet.bakingSodaG, water: pet.waterPct };
   let best = { ...current, range: before.range };
 
   const mix = (pct) => {
     if (mode === 'pet') { pet.waterPct = pct; return; }
     pet.vinegarML = Math.round(pet.volumeL * 10 * pct);
-    pet.bakingSodaG = Math.floor(Math.min(bakingSodaForVinegar(pet), bakingSodaForPressure(pet, maxPsi)));
+    pet.bakingSodaG = bakingSodaForLimit(pet);
   };
   const attempt = (pct, angle) => {
     if (pct == null) Object.assign(pet, { vinegarML: current.ml, bakingSodaG: current.soda, waterPct: current.water });

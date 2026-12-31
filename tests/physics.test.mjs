@@ -17,7 +17,10 @@ import { state, loadConfig } from '../src/core/state.js';
 import { PRESETS } from '../src/data/presets.js';
 import { runFlightSimulation } from '../src/physics/flight-simulation.js';
 import { computePETThermodynamics } from '../src/physics/water-rocket.js';
-import { computeVinegarChemistry } from '../src/physics/propellant-chemistry.js';
+import { computeVinegarChemistry, calculateMixture } from '../src/physics/propellant-chemistry.js';
+import { gasExpansion, steamPressure } from '../src/physics/bottle-gas.js';
+import { keepWithinLimit, overLimit } from '../src/physics/bottle-limits.js';
+import { optimizeRange } from '../src/physics/flight-optimizer.js';
 import { computeRocketPhysics } from '../src/physics/rocket-physics.js';
 import { SCENARIOS } from './scenarios.mjs';
 import { runScenario } from './run-scenario.mjs';
@@ -86,13 +89,67 @@ test('the drag of the whole rocket can be set, as an OpenRocket stage override',
   assert.ok(runFlightSimulation().simSummary.range < own);
 });
 
-test('one 2 L bottle passes 500 m only at 300 PSI, very smooth and with a tail wind', () => {
+test('one returnable 2 L bottle passes 500 m within the rules: 4 % vinegar, 200 PSI and a tail wind', () => {
   const fly = (edit) => { loadConfig(PRESETS.single); edit(state.config); return runFlightSimulation().simSummary.range; };
   const full = fly(() => {});
-  assert.ok(full > 500 && full < 520, `${full}`);
-  assert.ok(fly(c => { c.env.windSpeed = 0; }) < 470);
-  assert.ok(fly(c => { delete c.stages; }) < 420);
-  assert.ok(fly(c => { c.pet.bakingSodaG = 38; }) < 330);
+  assert.ok(full > 500 && full < 510, `${full}`);
+  const { pet } = state.config;
+  assert.ok(pet.pressurePSI <= 200 && pet.vinegarAcidity === 4 && pet.returnable, JSON.stringify(pet));
+  assert.ok(fly(c => { c.env.windSpeed = 0; }) < 440);
+  assert.ok(fly(c => { c.finish = 'regular'; }) < 460);
+  assert.ok(fly(c => { c.pet.liquidTempC = 25; }) < 480);
+  // An ordinary bottle stops at 100 PSI.
+  assert.ok(fly(c => { c.pet.returnable = false; keepWithinLimit(c.pet, 'vinegar'); }) < 330);
+  assert.ok(state.config.pet.pressurePSI <= 100, `${state.config.pet.pressurePSI}`);
+});
+
+test('the 1.5 L returnable bottle: real size and weight, about 450 m at its best', () => {
+  loadConfig(PRESETS.single15);
+  const { range } = runFlightSimulation().simSummary, { pet } = state.config;
+  assert.ok(range > 440 && range < 460, `${range}`);
+  assert.ok(pet.volumeL === 1.5 && pet.dryMassG === 107 && pet.pressurePSI <= 200 && pet.vinegarAcidity === 4, JSON.stringify(pet));
+});
+
+test('the rocket measured on the record video flies as far as its first launch did (307 m)', () => {
+  loadConfig(PRESETS.photo);
+  const { range, flightTime } = runFlightSimulation().simSummary;
+  assert.ok(Math.abs(range - 307) < 20, `${range}`);
+  assert.ok(flightTime > 8 && flightTime < 11, `${flightTime}`);
+});
+
+test('no control or calculation takes a bottle past its pressure', () => {
+  for (const id of Object.keys(PRESETS)) {
+    loadConfig(PRESETS[id]); computeRocketPhysics();
+    assert.ok(!overLimit(state.config.pet), `${id}: ${state.config.pet.pressurePSI} PSI`);
+  }
+  for (const returnable of [false, true]) for (const liquidTempC of [10, 25, 60]) {
+    const limit = returnable ? 200 : 100;
+    const water = { pressurePSI: 250, returnable };
+    assert.ok(keepWithinLimit(water, 'pet') && water.pressurePSI === limit);
+    loadConfig(PRESETS.coca_vinegar);
+    const { pet } = state.config;
+    Object.assign(pet, { returnable, liquidTempC, vinegarAcidity: 8, bakingSodaG: 200 });
+    assert.ok(keepWithinLimit(pet, 'vinegar'));
+    assert.ok(Math.abs(computeVinegarChemistry().psi - limit) < 2.5, `${computeVinegarChemistry().psi}`);
+    assert.ok(!keepWithinLimit(pet, 'vinegar'), 'a second look changes nothing');
+    assert.ok(calculateMixture(limit).psi <= limit);
+    optimizeRange();
+    assert.ok(state.config.pet.pressurePSI <= limit, `optimizer: ${state.config.pet.pressurePSI}`);
+  }
+});
+
+test('the gas in the bottle expands between a dry adiabat and an isotherm, closer to the isotherm when warm', () => {
+  const fall = (T0) => {
+    const V0 = 1e-3, P0 = 1.48e6, at = gasExpansion({ V0, Vmax: 2 * V0, P0, T0, gamma: 1.29 });
+    const { P, T } = at(2 * V0);
+    assert.ok(Math.abs(at(V0).P - P0) < 1 && T < T0);
+    return Math.log(P0 / P) / Math.log(2); // the exponent of an equivalent P·V^n
+  };
+  const cold = fall(278), warm = fall(333);
+  assert.ok(cold > 1.26 && cold < 1.29, `${cold}`);
+  assert.ok(warm > 1.05 && warm < cold - 0.05, `${warm}`);
+  // Saturated steam at 25 and 60 °C: 3.17 and 19.9 kPa.
+  assert.ok(Math.abs(steamPressure(298.15) - 3169) < 30 && Math.abs(steamPressure(333.15) - 19930) < 250);
 });
 
 test('a launch tube saves liquid at the start and never works like free thrust', () => {

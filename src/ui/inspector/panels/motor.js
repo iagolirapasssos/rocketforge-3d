@@ -6,8 +6,10 @@ import { findMotorMount, walkComponents } from '../../../core/components.js';
 import { state } from '../../../core/state.js';
 import { getMotor, motorDelays } from '../../../data/motors.js';
 import { t } from '../../../i18n/index.js';
-import { bakingSodaForVinegar, calculateIdealVinegarFor200PSI } from '../../../physics/propellant-chemistry.js';
-import { bindInput, selectHTML, sliderHTML } from '../../form-controls.js';
+import { DEFAULT_LIQUID_C } from '../../../physics/bottle-gas.js';
+import { MAX_LIQUID_C, bottleLimitPSI, keepWithinLimit, overLimit } from '../../../physics/bottle-limits.js';
+import { bakingSodaForVinegar, calculateMixture } from '../../../physics/propellant-chemistry.js';
+import { bindInput, selectHTML, sliderHTML, toggleHTML } from '../../form-controls.js';
 import { openMotorPicker, drawThrustCurve } from '../../motor-picker.js';
 import { flightLineHTML } from '../../hud.js';
 import { showToast } from '../../modals.js';
@@ -29,7 +31,13 @@ export function renderMotorPanel({ box, title }) {
   setTitle(title, 'motor', t('comp.motor'));
   const mode = cfg.propulsionMode;
   const pet = cfg.pet;
-  const highPsiWarn = pet.pressurePSI > 120 ? `<div class="p-2 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px] flex items-start gap-1.5"><span class="ms ms-sm text-amber-400 shrink-0">warning</span><span>${t('insp.highPressureWarning')}</span></div>` : '';
+  const limit = bottleLimitPSI(pet);
+  // The bottle decides how much pressure there may be; the liquid can be warmed up, as the contest rules allow.
+  const bottleHTML = `
+      ${toggleHTML('in-pet-returnable', t('pet.returnable'), !!pet.returnable)}
+      <p class="text-[10px] text-slate-400">${t('pet.returnableHint')}</p>`;
+  const tempHTML = sliderHTML('in-pet-temp', t(mode === 'vinegar' ? 'pet.vinegarTemp' : 'pet.waterTemp'), pet.liquidTempC ?? DEFAULT_LIQUID_C, 5, MAX_LIQUID_C, 1, '°C');
+  const highPsiWarn = overLimit(pet) ? `<div class="p-2 rounded-lg bg-amber-950/70 border border-amber-500/40 text-amber-200 text-[11px] flex items-start gap-1.5"><span class="ms ms-sm text-amber-400 shrink-0">warning</span><span>${t('insp.overLimit', { psi: limit })}</span></div>` : '';
   let body = '';
   if (mode === 'solid') {
     const m = getMotor(cfg.motor.id);
@@ -63,9 +71,11 @@ export function renderMotorPanel({ box, title }) {
       ${otherMountsHTML(cfg, mount)}`;
   } else if (mode === 'pet') {
     body = `
+      ${bottleHTML}
       ${sliderHTML('in-pet-vol', t('pet.volume'), pet.volumeL, 0.3, 20.0, 0.01, 'L')}
       ${sliderHTML('in-pet-water', t('pet.water'), pet.waterPct, 5, 80, 1, '%')}
-      ${sliderHTML('in-pet-psi', t('pet.pressure'), pet.pressurePSI, 10, 300, 1, 'PSI')}
+      ${sliderHTML('in-pet-psi', t('pet.pressure'), pet.pressurePSI, 10, limit, 1, 'PSI')}
+      ${tempHTML}
       ${sliderHTML('in-pet-noz', t('pet.nozzle'), pet.nozzleMm, 4, 40, 0.5, 'mm')}
       ${sliderHTML('in-pet-tube', t('pet.launchTube'), pet.launchTubeCm || 0, 0, 60, 1, 'cm')}
       ${sliderHTML('in-pet-dry', t('pet.dryMass'), pet.dryMassG, 5, 1000, 1, 'g')}
@@ -83,10 +93,12 @@ export function renderMotorPanel({ box, title }) {
           { v: '8', l: t('pet.acid8') },
         ])}
         ${sliderHTML('in-vin-ml', t('pet.vinegar'), pet.vinegarML, 100, 12000, 10, 'mL')}
-        ${sliderHTML('in-vin-bic', t('pet.bakingSoda'), pet.bakingSodaG, 5, 1500, 1, 'g')}
+        ${sliderHTML('in-vin-bic', t('pet.bakingSoda'), pet.bakingSodaG, 5, 1500, 0.5, 'g')}
+        ${tempHTML}
         ${pet.bakingSodaG > bakingSodaForVinegar(pet) + 1 ? `<p class="text-[11px] text-amber-200">${t('pet.sodaLeftOver', { g: bakingSodaForVinegar(pet).toFixed(0) })}</p>` : ''}
-        <button id="btn-calc-200psi" class="btn-ui btn-primary w-full"><span class="ms ms-sm">calculate</span>${t('pet.calc200')}</button>
+        <button id="btn-calc-mix" class="btn-ui btn-primary w-full"><span class="ms ms-sm">calculate</span>${t('pet.calcMix', { psi: limit })}</button>
       </div>
+      ${bottleHTML}
       ${sliderHTML('in-pet-vol', t('pet.bottleVolume'), pet.volumeL, 0.5, 20.0, 0.01, 'L')}
       ${sliderHTML('in-pet-noz', t('pet.nozzle'), pet.nozzleMm, 4, 40, 0.5, 'mm')}
       ${sliderHTML('in-pet-tube', t('pet.launchTube'), pet.launchTubeCm || 0, 0, 60, 1, 'cm')}
@@ -117,21 +129,25 @@ export function renderMotorPanel({ box, title }) {
     });
   } else {
     document.getElementById('btn-best-flight').addEventListener('click', runOptimizer);
-    bindInput('in-pet-vol', pet, 'volumeL', 'L');
+    // No control can take the bottle past its pressure.
+    const guard = () => { if (keepWithinLimit(pet, mode)) showToast(t('toast.bottleLimit', { psi: bottleLimitPSI(pet) })); };
+    bindInput('in-pet-returnable', pet, 'returnable', '', { rerender: true, guard });
+    bindInput('in-pet-temp', pet, 'liquidTempC', '°C', { int: true, guard, rerender: mode === 'vinegar' });
+    bindInput('in-pet-vol', pet, 'volumeL', 'L', { guard });
     bindInput('in-pet-noz', pet, 'nozzleMm', 'mm');
     bindInput('in-pet-tube', pet, 'launchTubeCm', 'cm', { int: true });
     bindInput('in-pet-dry', pet, 'dryMassG', 'g');
     if (mode === 'pet') {
       bindInput('in-pet-water', pet, 'waterPct', '%', { int: true });
-      bindInput('in-pet-psi', pet, 'pressurePSI', 'PSI', { int: true });
+      bindInput('in-pet-psi', pet, 'pressurePSI', 'PSI', { int: true, guard });
     } else {
-      bindInput('in-vin-acid', pet, 'vinegarAcidity', '', { numeric: true, rerender: true });
-      bindInput('in-vin-ml', pet, 'vinegarML', 'mL', { int: true, rerender: true });
-      bindInput('in-vin-bic', pet, 'bakingSodaG', 'g', { int: true, rerender: true });
-      document.getElementById('btn-calc-200psi').addEventListener('click', () => {
+      bindInput('in-vin-acid', pet, 'vinegarAcidity', '', { numeric: true, rerender: true, guard });
+      bindInput('in-vin-ml', pet, 'vinegarML', 'mL', { int: true, rerender: true, guard });
+      bindInput('in-vin-bic', pet, 'bakingSodaG', 'g', { rerender: true, guard });
+      document.getElementById('btn-calc-mix').addEventListener('click', () => {
         let r;
-        change(() => { r = calculateIdealVinegarFor200PSI(); });
-        showToast(t('toast.ideal200', { ml: r.vinegarML, acid: r.acidity, g: r.bakingSodaG }));
+        change(() => { r = calculateMixture(limit); });
+        showToast(t('toast.idealMix', { psi: r.psi, ml: r.vinegarML, acid: r.acidity, g: r.bakingSodaG }));
       });
     }
   }

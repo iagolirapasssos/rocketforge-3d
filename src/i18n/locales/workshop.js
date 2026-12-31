@@ -11,6 +11,7 @@ kit.pet2thick|2 L returnable bottle|Garrafa retornável 2 L|Botella retornable 2
 kit.pet3|3 L bottle|Garrafa PET 3 L|Botella PET 3 L
 kit.pet25|2.5 L bottle|Garrafa PET 2,5 L|Botella PET 2,5 L
 kit.pet15|1.5 L bottle|Garrafa PET 1,5 L|Botella PET 1,5 L
+kit.pet15thick|1.5 L returnable cola bottle|Coca-Cola retornável 1,5 L|Coca-Cola retornable 1,5 L
 kit.pet1|1 L bottle|Garrafa PET 1 L|Botella PET 1 L
 kit.pet600|600 ml bottle|Garrafa PET 600 ml|Botella PET 600 ml
 kit.pet250|250 ml bottle|Garrafinha 250 ml|Botellita 250 ml
@@ -57,6 +58,12 @@ kit.paperCup|Paper coffee cup|Copo de café de papel|Vaso de café de papel
 kit.yogurt|Yogurt pot|Pote de iogurte|Vasito de yogur
 kit.printedOgive|3D printed nose 42 mm|Bico impresso em 3D 42 mm|Punta impresa en 3D 42 mm
 kit.printedBig|3D printed nose 105 mm|Bico impresso em 3D 105 mm|Punta impresa en 3D 105 mm
+kit.printedNose15|3D printed short nose, 1.5 L|Bico curto impresso em 3D, 1,5 L|Punta corta impresa en 3D, 1,5 L
+kit.printedLong15|3D printed long nose, 1.5 L|Bico longo impresso em 3D, 1,5 L|Punta larga impresa en 3D, 1,5 L
+kit.printedTail15|3D printed long tail, 1.5 L|Cauda longa impressa em 3D, 1,5 L|Cola larga impresa en 3D, 1,5 L
+kit.printedShort15|3D printed short tail, 1.5 L|Cauda curta impressa em 3D, 1,5 L|Cola corta impresa en 3D, 1,5 L
+kit.printedNose2|3D printed short nose, 2 L|Bico curto impresso em 3D, 2 L|Punta corta impresa en 3D, 2 L
+kit.printedTail2|3D printed long tail, 2 L|Cauda longa impressa em 3D, 2 L|Cola larga impresa en 3D, 2 L
 kit.balsaNose|Balsa nose 25 mm|Bico de balsa 25 mm|Punta de balsa 25 mm
 kit.spinTop|Wooden spinning top|Pião de madeira|Trompo de madera
 kit.softBall|Foam ball|Bola de espuma|Pelota de espuma
@@ -89,6 +96,7 @@ kit.aluminum1|Aluminum 1 mm|Alumínio 1 mm|Aluminio 1 mm
 kit.canSheet|Soda can sheet|Chapa de latinha|Chapa de lata
 kit.carbon1|Carbon fiber 1 mm|Fibra de carbono 1 mm|Fibra de carbono 1 mm
 kit.fiber15|Fiberglass 1.5 mm|Fibra de vidro 1,5 mm|Fibra de vidrio 1,5 mm
+kit.printed1|3D printed sheet 1 mm, sharp edges|Placa impressa em 3D 1 mm, bordas finas|Placa impresa en 3D 1 mm, bordes finos
 kit.printed2|3D printed sheet 2 mm|Placa impressa em 3D 2 mm|Placa impresa en 3D 2 mm
 kit.clay|Modeling clay|Massa de modelar|Plastilina
 kit.waterBalloon|Water balloon|Balão com água|Globo con agua
@@ -166,6 +174,8 @@ ws.newTitle|Create a new rocket|Criar um foguete novo|Crear un cohete nuevo
 ws.newLead|Pick up real materials, cut, fit and glue. The simulator follows every cut.|Pegue materiais de verdade, corte, encaixe e cole. O simulador acompanha cada corte.|Toma materiales reales, corta, encaja y pega. El simulador sigue cada corte.
 ws.new.bottle|From a 2 L PET bottle|Com uma garrafa PET de 2 L|Con una botella PET de 2 L
 ws.new.bottleHint|Water rocket, step by step|Foguete de água, passo a passo|Cohete de agua, paso a paso
+ws.new.returnable|From a returnable 1.5 L bottle|Com uma retornável de 1,5 L|Con una retornable de 1,5 L
+ws.new.returnableHint|Thick wall, up to 200 PSI|Parede grossa, até 200 PSI|Pared gruesa, hasta 200 PSI
 ws.new.tube|From a paper tube|Com um tubo de papel|Con un tubo de papel
 ws.new.tubeHint|Rocket with a commercial motor|Foguete com motor comercial|Cohete con motor comercial
 ws.new.empty|Empty bench|Bancada vazia|Mesa vacía

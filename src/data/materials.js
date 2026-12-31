@@ -23,6 +23,7 @@ export const SURFACE_FINISH = {
   matte:    { cdMult: 1.07, rough: 0.62, clearcoat: 0.1 },
   regular:  { cdMult: 1.00, rough: 0.32, clearcoat: 0.4 },
   polished: { cdMult: 0.88, rough: 0.12, clearcoat: 1.0 },
+  mirror:   { cdMult: 0.80, rough: 0.04, clearcoat: 1.0 },
 };
 
 /**

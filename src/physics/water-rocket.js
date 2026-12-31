@@ -2,6 +2,7 @@
  * Thermodynamics of PET bottle rockets (water + compressed air, or CO2 from vinegar).
  */
 import { state } from '../core/state.js';
+import { gasExpansion, liquidTempC } from './bottle-gas.js';
 
 /** Outside diameter of the launch tube, mm: the 20 mm PVC pipe of the usual launch bases. */
 const TUBE_MM = 20;
@@ -20,6 +21,8 @@ export function computePETThermodynamics() {
   const P0 = P_atm + pet.pressurePSI * 6894.757;
   const gamma = isCO2 ? 1.29 : 1.40;
   const rho_w = isCO2 ? 1020 : 1000;
+  const T0 = 273.15 + liquidTempC(pet);
+  const gasAt = gasExpansion({ V0: V_air0, Vmax: V_total, P0, T0, gamma });
   const Cd_nozzle = 0.94;
   const A_nozzle = Math.PI * Math.pow((pet.nozzleMm / 1000) / 2, 2);
 
@@ -33,7 +36,7 @@ export function computePETThermodynamics() {
     const slope = 9.80665 * Math.sin(((state.config.env?.elevationAngle ?? 45) * Math.PI) / 180), step = 1e-4;
     let s = 0, v = 0;
     for (let i = 0; s < tubeLen && t < 1; i++) {
-      const P = P0 * Math.pow(V_air0 / (V_total - V_w - A_tube * (tubeLen - s)), gamma), dP = P - P_atm;
+      const { P } = gasAt(V_total - V_w - A_tube * (tubeLen - s)), dP = P - P_atm;
       if (dP <= 10) break;
       const thrust = dP * (A_tube + (V_w > 0 ? 2 * gap : 0));
       if (i % 10 === 0) table.push({ t, thrust, waterFrac: V_w / Math.max(1e-6, V_water0), waterMassKg: V_w * rho_w });
@@ -44,10 +47,10 @@ export function computePETThermodynamics() {
     }
   }
 
-  // Phase 1: liquid jet (adiabatic expansion + Bernoulli)
+  // Phase 1: liquid jet (expanding gas + Bernoulli)
   while (V_w > 1e-7 && t < 3.0) {
     const V_air = V_total - V_w;
-    const P = P0 * Math.pow(V_air0 / V_air, gamma);
+    const { P } = gasAt(V_air);
     const dP = Math.max(0, P - P_atm);
     if (dP <= 10) break;
 
@@ -61,13 +64,13 @@ export function computePETThermodynamics() {
 
   // Phase 2: the compressed gas left in the bottle blows out through the neck. Isentropic blowdown,
   // choked while the pressure is high and subsonic after that, so it depends on the volume and the neck.
-  const Rgas = isCO2 ? 188.9 : 287.05, T0 = 298.15;
+  const Rgas = isCO2 ? 188.9 : 287.05;
   const gasMass = P0 * V_air0 / (Rgas * T0);
   for (const p of table) p.gasMassKg = gasMass;
-  const P_rem = Math.max(P_atm, P0 * Math.pow(V_air0 / Math.max(V_air0, V_total - V_w), gamma));
+  const rest = gasAt(Math.max(V_air0, V_total - V_w)), P_rem = Math.max(P_atm, rest.P);
   let pulseDur = 0;
   if (V_w <= 1e-6 && P_rem - P_atm > 5000) {
-    const T_rem = T0 * Math.pow(P_rem / P0, (gamma - 1) / gamma), choked = Math.pow(2 / (gamma + 1), gamma / (gamma - 1));
+    const T_rem = rest.T, choked = Math.pow(2 / (gamma + 1), gamma / (gamma - 1));
     const step = 1e-4;
     let mass = gasMass;
     for (let i = 0; i < 20000; i++) {

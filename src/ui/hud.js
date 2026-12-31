@@ -20,23 +20,23 @@ export function updateTopHUD() {
   document.getElementById('hud-cp').textContent = `${a.cp.toFixed(1)} cm`;
   document.getElementById('rocket-len-badge').textContent = `${a.totalLength.toFixed(1)} cm`;
 
-  const stab = a.stabilityRef;
+  const stab = Math.round(a.stabilityRef * 100) / 100; // judged as shown, so 1.00 cal is never called unstable
   const stabEl = document.getElementById('hud-stab');
   const stabBox = document.getElementById('hud-stab-box');
   const alertBox = document.getElementById('stability-alert');
   stabEl.textContent = `${stab.toFixed(2)} cal`;
 
-  if (stab < 1.0) {
+  if (stab < 0) {
     stabBox.className = 'bg-rose-950/80 border border-rose-500/70 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';
     stabEl.className = 'font-bold text-rose-400 leading-none';
     alertBox.className = 'mx-2 mb-2 p-2.5 rounded-lg border text-[11px] bg-rose-950/70 border-rose-500/50 text-rose-200 flex items-start gap-2';
     alertBox.innerHTML = `<span class="ms ms-sm text-rose-400 shrink-0">warning</span><span>${t('hud.unstable')}</span>`;
     alertBox.classList.remove('hidden');
-  } else if (stab > 2.8) {
+  } else if (stab < 1 || stab > 2.8) {
     stabBox.className = 'bg-amber-950/70 border border-amber-500/60 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';
     stabEl.className = 'font-bold text-amber-400 leading-none';
     alertBox.className = 'mx-2 mb-2 p-2.5 rounded-lg border text-[11px] bg-amber-950/60 border-amber-500/40 text-amber-200 flex items-start gap-2';
-    alertBox.innerHTML = `<span class="ms ms-sm text-amber-400 shrink-0">info</span><span>${t('hud.overstable')}</span>`;
+    alertBox.innerHTML = `<span class="ms ms-sm text-amber-400 shrink-0">${stab < 1 ? 'warning' : 'info'}</span><span>${t(stab < 1 ? 'hud.marginal' : 'hud.overstable')}</span>`;
     alertBox.classList.remove('hidden');
   } else {
     stabBox.className = 'bg-emerald-950/70 border border-emerald-500/50 rounded-lg px-2 py-1 flex flex-col items-end min-w-[86px]';

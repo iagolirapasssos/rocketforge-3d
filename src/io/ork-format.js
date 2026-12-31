@@ -619,7 +619,7 @@ function commonXml(c, nameFallback) {
   return x;
 }
 
-const finishXml = (c, cfg) => `<finish>${esc(c.finish || ({ rough: 'rough', matte: 'normal', regular: 'smooth', polished: 'polished' }[cfg.finish] || 'normal'))}</finish>`;
+const finishXml = (c, cfg) => `<finish>${esc(c.finish || ({ rough: 'rough', matte: 'normal', regular: 'smooth', polished: 'polished', mirror: 'polished' }[cfg.finish] || 'normal'))}</finish>`;
 const thick = (c, key = 'wallThickness') => (c.filled ? 'filled' : n((c[key] || 0) / 1000));
 const radiusOrAuto = (auto, dCm) => (auto ? `auto ${mStr(dCm / 2)}` : mStr(dCm / 2));
 

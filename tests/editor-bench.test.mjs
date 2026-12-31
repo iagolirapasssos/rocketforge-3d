@@ -87,6 +87,25 @@ test('going back to the bench keeps the propulsion set in the editor', () => {
   assert.ok(Math.abs(flight().range - range) < 0.01);
 });
 
+test('no slider takes a bottle past its pressure, and a returnable one takes more', () => {
+  open(bench('pet2')); selectComponent('motor');
+  slide('in-pet-psi', 180);
+  assert.equal(state.config.pet.pressurePSI, 100);
+  assert.equal(+el('in-pet-psi-num').value, 100, 'the number on screen is the one in use');
+  el('in-pet-returnable').click();
+  slide('in-pet-psi', 180);
+  assert.equal(state.config.pet.pressurePSI, 180);
+  el('in-pet-returnable').click();
+  assert.equal(state.config.pet.pressurePSI, 100);
+  open(bench('pet15thick', 'vinegar')); selectComponent('motor');
+  slide('in-vin-bic', 900);
+  flight();
+  assert.ok(state.config.pet.pressurePSI > 100 && state.config.pet.pressurePSI <= 200, `${state.config.pet.pressurePSI}`);
+  slide('in-pet-temp', 60);
+  flight();
+  assert.ok(state.config.pet.pressurePSI <= 200, `warm: ${state.config.pet.pressurePSI}`);
+});
+
 test('the empty bottle mass weighs on the rocket gram by gram', () => {
   open(bench('pet2'));
   selectComponent('motor');
@@ -124,8 +143,8 @@ function measure() {
 
 // Settings that change how the rocket looks (or is named) and nothing that flies.
 const LOOKS = /^(in-(name|col|tube-style|mat-color|tex-.*|mass-kind|mass-pd|chute-pack|chute-packd|packedLength|packedDiameter|fin-rot|fin-cant|fin-tabo|lug-ang|angleDeg|radialValue|pos-ref|cluster.*|nose-param|tr-param)|om-.*)$/;
-// Settings that only count together with another one that is off here, or at another moment of the flight.
-const LATER = /^(in-(chute-(alt|delay|autocd|mode)|deploy.*|autoCd|nose-auto|tube-auto|tr-auto|tr-autoaft|tube-mount|it-mount|autoDiameter|autoInnerDiameter|motor-delay)|)$/;
+// Settings that only count together with another one that is off here (a returnable bottle only allows more pressure), or at another moment of the flight.
+const LATER = /^(in-(chute-(alt|delay|autocd|mode)|deploy.*|autoCd|nose-auto|tube-auto|tr-auto|tr-autoaft|tube-mount|it-mount|pet-returnable|autoDiameter|autoInnerDiameter|motor-delay)|)$/;
 
 function controls() {
   const box = el('inspector-content');
@@ -156,6 +175,8 @@ const BUILDS = {
 for (const [name, make] of Object.entries(BUILDS)) {
   test(`every editor control changes a workbench rocket: ${name}`, () => {
     const design = m.compile(make());
+    // The mixture of the bench is already at the pressure the bottle takes, where nothing can add gas.
+    if (design.propulsionMode === 'vinegar') Object.assign(design.pet, { vinegarML: 250, bakingSodaG: 20 });
     const reset = () => { loadConfig(clone(design)); refreshAll(); };
     const targets = [];
     reset();
@@ -201,9 +222,25 @@ test('the best flight button finds a longer flight and applies it', () => {
     el('btn-best-flight').click();
     const after2 = flight().range;
     assert.ok(after2 > before * 1.02, `${kind}: ${before} -> ${after2}`);
-    if (kind === 'water') assert.equal(state.config.pet.pressurePSI, psi); else assert.ok(state.config.pet.pressurePSI <= 121);
+    if (kind === 'water') assert.equal(state.config.pet.pressurePSI, psi); else assert.ok(state.config.pet.pressurePSI <= 100);
     assert.ok(el('motor-flight').textContent.includes(`${after2.toFixed(1)} m`));
     el('btn-undo').click();
     assert.ok(Math.abs(flight().range - before) < 0.01, 'one undo brings the old settings back');
   }
+});
+
+test('the stability alert only says unstable when the CP is ahead of the CG', () => {
+  const alert = () => (el('stability-alert').classList.contains('hidden') ? '' : el('stability-alert').textContent);
+  const margin = () => Number(el('hud-stab').textContent.replace(' cal', ''));
+  open(bench('pet2', 'water', (d) => { d.weights = []; d.fins = []; }));
+  assert.ok(margin() < 0, `${margin()}`); assert.match(alert(), /Unstable/);
+  open(bench('pet2', 'water', (d) => { d.weights = []; }));
+  // More weight in the nose moves the CG forward, from less than 1 caliber of margin to more
+  const nose = part(c => c.type === 'nosecone'), seen = new Set();
+  for (let g = 0; g <= 100; g += 2) {
+    nose.ballast = g; refreshAll();
+    seen.add(margin() < 1);
+    if (margin() < 1) assert.match(alert(), /Low stability/, `${margin()}`); else assert.equal(alert(), '', `${margin()}`);
+  }
+  assert.equal(seen.size, 2);
 });

@@ -22,11 +22,12 @@ export default {
   'menu.open': 'Open',
 
   // Example rockets
-  'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinegar + baking soda · 200 PSI)',
+  'preset.coca_vinegar': 'Coca-Cola 2L RefPET (4% vinegar + baking soda)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (water + air · 200 PSI)',
-  'preset.pet_600': 'PET rocket, spliced 8 L (200 PSI)',
-  'preset.single': 'One 2 L bottle at record settings (300 PSI · Cd 0.12)',
-  'preset.contest': 'Contest PET rocket (6 bottles · 4% vinegar · 200 PSI)',
+  'preset.pet_600': 'PET rocket, spliced 8 L (100 PSI)',
+  'preset.single': 'One returnable 2 L bottle, 500 m (4% vinegar · 200 PSI)',
+  'preset.single15': 'One returnable 1.5 L Coca-Cola bottle, 450 m (4% vinegar · 200 PSI)',
+  'preset.photo': 'Contest rocket in a printed shell (returnable 1.5 L · 4% vinegar)',
   'preset.mobfog': 'School PET rocket (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Intermediate solid, Estes C6 (90°)',
   'preset.potencia': 'High power solid, AeroTech F42 (90°)',
@@ -47,6 +48,7 @@ export default {
   'hud.ballast': 'ballast',
   'hud.motorCase': 'Motor {name}',
   'hud.unstable': 'Unstable: the CP is ahead of the CG. Add nose weight or bigger fins (at least 1.0 caliber).',
+  'hud.marginal': 'Low stability: the CP is behind the CG, but by less than 1.0 caliber. Add nose weight or bigger fins.',
   'hud.overstable': 'Overstable: the rocket will turn hard into the wind. Smaller fins or less nose weight help.',
 
   // Component tree
@@ -215,9 +217,10 @@ export default {
   'insp.addToTube': 'Add to this tube',
   'insp.projectFile': 'Project file',
   'insp.propulsion': 'Propulsion',
-  'insp.highPressureWarning': 'Above 120 PSI only use a pressure-tested bottle, a remote release and a safe distance.',
+  'insp.overLimit': 'Above {psi} PSI this bottle can burst. Ordinary bottles take up to 100 PSI and returnable ones up to 200 PSI.',
   'insp.elevation': 'Launch angle',
   'insp.rodLength': 'Launch rod length',
+  'insp.launchAltitude': 'Launch site altitude',
   'insp.wind': 'Horizontal wind',
   'insp.vacuum': 'Vacuum mode (no air)',
 
@@ -262,6 +265,7 @@ export default {
   'finish.matte': 'Matte paint',
   'finish.regular': 'Regular paint',
   'finish.polished': 'Polished',
+  'finish.mirror': 'Mirror smooth (sanded and waxed)',
   'texture.auto': 'Realistic (from material)',
   'texture.none': 'Plain color',
   'texture.carbon': 'Carbon weave',
@@ -306,8 +310,11 @@ export default {
 
   // Water and vinegar rockets
   'pet.volume': 'Bottle volume',
+  'pet.returnable': 'Returnable bottle (thick wall)',
+  'pet.returnableHint': 'Ordinary bottles take up to 100 PSI, returnable ones up to 200 PSI. Launch from a distance.',
   'pet.water': 'Water fill',
   'pet.pressure': 'Pressure',
+  'pet.waterTemp': 'Water temperature',
   'pet.nozzle': 'Nozzle diameter',
   'pet.launchTube': 'Launch tube inside the bottle',
   'pet.dryMass': 'Empty bottle mass',
@@ -317,12 +324,13 @@ export default {
   'pet.acid6': '6% (strong vinegar)',
   'pet.acid8': '8% (cleaning vinegar)',
   'pet.vinegar': 'Vinegar',
+  'pet.vinegarTemp': 'Vinegar temperature',
   'pet.bakingSoda': 'Baking soda',
-  'pet.calc200': 'Calculate mix for 200 PSI',
+  'pet.calcMix': 'Calculate mix for {psi} PSI',
   'pet.bottleVolume': 'Bottle volume',
   'pet.sodaLeftOver': 'This vinegar only reacts with {g} g of baking soda. The rest does nothing.',
   'pet.bestFlight': 'Find the longest flight',
-  'pet.bestFlightHint': 'Tries launch angles and amounts of liquid. It keeps the bottle, the nozzle and a safe pressure.',
+  'pet.bestFlightHint': 'Tries launch angles and amounts of liquid. It keeps the bottle and the nozzle, and never passes the pressure the bottle takes.',
 
   // Telemetry
   'tele.title': 'Flight telemetry and analysis (RK4)',
@@ -445,7 +453,8 @@ export default {
   'toast.textureApplied': 'Texture applied.',
   'toast.renderSaved': 'Image saved.',
   'toast.noWebgl': 'The 3D view is not available in this browser.',
-  'toast.ideal200': 'For 200 PSI: {ml} mL of {acid}% vinegar and {g} g of baking soda.',
+  'toast.idealMix': 'For {psi} PSI: {ml} mL of {acid}% vinegar and {g} g of baking soda.',
+  'toast.bottleLimit': 'This bottle takes up to {psi} PSI, so it stopped there.',
   'toast.vertexRounded': 'Corner rounded (R {r} cm, {a}°).',
   'toast.selectInnerVertex': 'Select a point that is not on the root line ends.',
   'toast.vacuumOn': 'Vacuum mode on: no air drag.',

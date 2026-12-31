@@ -10,6 +10,7 @@ import { loadConfig, state } from '../core/state.js';
 import { PRESETS } from '../data/presets.js';
 import { t } from '../i18n/index.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
+import { bottleLimitPSI } from '../physics/bottle-limits.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { updateTopHUD } from '../ui/hud.js';
 import { closeModal, openModal, showToast } from '../ui/modals.js';
@@ -72,6 +73,8 @@ function measure(d) {
   try { return { ...computeRocketPhysics() }; } finally { state.config = before; }
 }
 const stabilityOf = (d) => measure(d)?.stabilityRef ?? -9;
+/** Stability in calibers as the screen shows it, so 1.00 cal already counts as 1 caliber. */
+const shownMargin = (m) => Math.round(m.stabilityRef * 100) / 100;
 
 // Older projects have no outline in their parts.
 const shape = (cfg, skip = ['id', 'pid', 'outline']) => JSON.stringify(cfg.components, (k, v) => (skip.includes(k) ? undefined : v));
@@ -157,6 +160,7 @@ function startNew(kind) {
   else {
     const d = model.emptyDoc();
     if (kind === 'bottle') { model.addBody(d, 'pet2'); d.power.kind = 'water'; }
+    if (kind === 'returnable') { model.addBody(d, 'pet15thick'); d.power.kind = 'water'; }
     if (kind === 'tube') { model.addBody(d, 'towelRoll'); d.fix = 'maskingTape'; model.doStep(d, 'power'); }
     resetTo(d);
   }
@@ -247,6 +251,7 @@ function takeItem(id, drop = null) {
         const q = model.addBody(d, id, drop ? { loose: true } : {});
         if (drop?.slot != null) model.attach(d, q.id, drop.slot);
         else if (drop) { q.x = drop.x; q.z = drop.z; } else if (it.nose && d.stack.length && !noseDone(d)) model.attach(d, q.id, 0);
+        else if (it.tail && model.isPressureBottle(d.pieces[d.stack[d.stack.length - 1]] || q)) model.attach(d, q.id, d.stack.length);
         return q;
       }, { sound: 'drop' });
       select(p.id); frameBench();
@@ -388,7 +393,7 @@ function cutFins(sheetId, edit = null, on = null) {
   const size = model.finSizeFor(doc, host), it = getItem(sheetId);
   // Behind the bottle that is filled there is no wall to glue on, so its fins start out molded.
   const mold = model.canMold(doc, host) ? {
-    on: edit ? !!edit.molded : host === model.mainBottle(doc), size: model.finSizeFor(doc, host, true), flat: size,
+    on: edit ? !!edit.molded : host === model.mainBottle(doc) || !!getItem(doc.pieces[host].item).tail, size: model.finSizeFor(doc, host, true), flat: size,
     line: (root) => model.finPlace(doc, { on: host, molded: true, offset: edit?.offset || 0, points: [[0, 0], [root / 2, 1], [root, 0]] }).line,
   } : null;
   openFinCutter({
@@ -413,7 +418,7 @@ function cutFins(sheetId, edit = null, on = null) {
 /* Guided steps                                                        */
 /* ------------------------------------------------------------------ */
 
-const next = () => model.nextStep(doc, doc.stack.length && doc.fins.length && metrics ? metrics.stabilityRef : null);
+const next = () => model.nextStep(doc, doc.stack.length && doc.fins.length && metrics ? shownMargin(metrics) : null);
 
 /** Guides the hands of the builder through the next step. */
 function letsGo() {
@@ -493,7 +498,7 @@ function stringTest() {
 function renderAll() { renderSteps(); renderGauge(); renderActions(); renderTools(); }
 
 function renderSteps() {
-  const stab = doc.fins.length && metrics ? metrics.stabilityRef : null;
+  const stab = doc.fins.length && metrics ? shownMargin(metrics) : null;
   const cur = model.nextStep(doc, stab);
   byId('bench-steps').innerHTML = model.buildSteps(doc, stab).map(s => `<button data-step="${s.id}" class="ws-step ${s.done ? 'done' : ''} ${s.id === cur ? 'now' : ''}">${icon(s.done ? 'check_circle' : s.id === cur ? 'radio_button_checked' : 'radio_button_unchecked')}${t(`ws.step.${s.id}`)}</button>`).join('');
   const box = byId('bench-hint');
@@ -518,7 +523,7 @@ function renderGauge() {
   byId('gauge-len').textContent = m ? `${m.totalLength.toFixed(1)} cm` : '0 cm';
   byId('gauge-far-label').textContent = t(liquid ? 'ws.gauge.range' : 'ws.gauge.height');
   byId('gauge-far').textContent = flight && doc.fins.length && m.stabilityRef >= 0.3 ? `${Math.round(liquid ? flight.range : flight.apogeeAlt)} m` : '-';
-  const s = m && doc.fins.length ? m.stabilityRef : m ? Math.min(m.stabilityRef, 0) : null;
+  const s = m && doc.fins.length ? shownMargin(m) : m ? Math.min(m.stabilityRef, 0) : null;
   const key = s == null ? 'none' : s < 0.3 ? 'bad' : s < 1 ? 'almost' : s <= 3 ? 'good' : 'over';
   const el = byId('gauge-stab');
   el.dataset.level = key;
@@ -659,7 +664,7 @@ function onAction(act) {
       renderCardsState(); break;
     case 'no-power': commit(d => { d.power.kind = null; }, { sound: 'trash' }); renderCardsState(); break;
     case 'splice': commit(d => { d.power.spliced = !d.power.spliced; }, { sound: 'snap' }); break;
-    case 'pump': pumpStroke(); setPose(true); commit(d => { d.power.psi = Math.min(100, d.power.psi + 5); }, { sound: 'pump' }); break;
+    case 'pump': pumpStroke(); setPose(true); commit(d => { d.power.psi = Math.min(bottleLimitPSI(state.config.pet), d.power.psi + 5); }, { sound: 'pump' }); break;
     case 'release': commit(d => { d.power.psi = Math.max(20, d.power.psi - 10); }, { sound: 'spray' }); break;
     default:
   }

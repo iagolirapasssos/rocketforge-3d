@@ -125,7 +125,7 @@ function bottleAfter(before) {
 /**
  * Binds a control to obj[key]. Works with sliders (and their number box), selects,
  * color pickers, text boxes and checkboxes.
- * @param {object} [opts] { int: boolean, rerender: boolean (rebuild the inspector after change), onChange: fn }
+ * @param {object} [opts] { int: boolean, rerender: boolean (rebuild the inspector after change), onChange: fn, guard: fn that may correct the design }
  */
 export function bindInput(id, obj, key, unit = '', opts = {}) {
   const el = document.getElementById(id);
@@ -140,6 +140,9 @@ export function bindInput(id, obj, key, unit = '', opts = {}) {
     obj[key] = v;
     opts.onChange?.(v);
     bottleAfter(bottle);
+    opts.guard?.();
+    // A guard may have brought the value back within its limit.
+    if (typeof v === 'number' && obj[key] !== v) { el.value = obj[key]; if (num) num.value = obj[key]; }
     refreshAll(!!(final && opts.rerender));
     if (final) pending = false;
   };
