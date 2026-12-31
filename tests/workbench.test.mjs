@@ -200,3 +200,29 @@ test('a nose or a shoulder has no step where it meets its own straight wall', ()
     assert.ok(Math.abs((a.aftDiameter ?? a.diameter) - (c.foreDiameter ?? c.diameter)) < 0.02, `${a.type} ${a.diameter ?? a.aftDiameter} -> ${c.type}`);
   });
 });
+
+test('bottles joined on the bench make one long tank and never go inside each other', () => {
+  const doc = m.emptyDoc();
+  const first = m.addBody(doc, 'pet2');
+  m.addBody(doc, 'printedBig', { loose: true });
+  m.attach(doc, doc.loose[0], 0);
+  m.addFins(doc, { sheet: 'printed2', points: [[0, 0], [12.5, 13.5], [14, 13.5], [5, 0]], count: 3, molded: true });
+  const finHost = doc.fins[0].on;
+  let front = first;
+  for (let i = 2; i <= 4; i++) {
+    front = m.joinBottle(doc, front.id);
+    const { items } = m.layoutStack(doc, doc.stack), whole = items.filter(o => m.isPressureBottle(o.piece));
+    assert.equal(whole.length, i);
+    for (let k = 1; k < whole.length; k++) {
+      const gap = whole[k].x - whole[k - 1].x - whole[k - 1].info.L;
+      assert.ok(gap >= -1e-6 && gap < 1, `gap ${gap}`);
+    }
+    assert.ok(items.every(o => !o.joint?.weak), 'every ring holds both bottles');
+    assert.equal(m.compile(doc).pet.volumeL, 2 * i);
+  }
+  assert.equal(doc.fins[0].on, finHost, 'the fins stay on the last bottle');
+  // A short ring between two bottles leaves a gap in the hold, not one bottle inside the other.
+  const ring = doc.pieces[doc.stack[2]]; ring.y1 = ring.y0 + 6;
+  const { items } = m.layoutStack(doc, doc.stack), whole = items.filter(o => m.isPressureBottle(o.piece));
+  assert.ok(whole[1].x >= whole[0].x + whole[0].info.L - 1e-6);
+});

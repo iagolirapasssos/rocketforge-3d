@@ -3,12 +3,19 @@
  */
 import { state } from '../core/state.js';
 
+/** Outside diameter of the launch tube, mm: the 20 mm PVC pipe of the usual launch bases. */
+const TUBE_MM = 20;
+
 export function computePETThermodynamics() {
   const pet = state.config.pet;
   const isCO2 = state.config.propulsionMode === 'vinegar';
   const V_total = pet.volumeL / 1000;
   const V_water0 = V_total * (pet.waterPct / 100);
-  const V_air0 = Math.max(1e-5, V_total - V_water0);
+  // A launch tube fills the neck and part of the bottle until the rocket has slid off it.
+  const tubeMm = Math.min(TUBE_MM, pet.nozzleMm - 0.5);
+  const tubeLen = tubeMm > 3 ? Math.max(0, pet.launchTubeCm || 0) / 100 : 0;
+  const A_tube = Math.PI * Math.pow((tubeMm / 1000) / 2, 2);
+  const V_air0 = Math.max(1e-5, V_total - V_water0 - A_tube * tubeLen);
   const P_atm = 101325;
   const P0 = P_atm + pet.pressurePSI * 6894.757;
   const gamma = isCO2 ? 1.29 : 1.40;
@@ -19,6 +26,23 @@ export function computePETThermodynamics() {
   const dt = 0.001;
   let t = 0, V_w = V_water0;
   const table = [];
+
+  // Phase 0: launch tube. The gas pushes the rocket off the tube and only the gap around it leaks liquid.
+  if (tubeLen > 0) {
+    const gap = Cd_nozzle * (A_nozzle - A_tube), dry = (state.aeroMetrics?.totalMassDry || 200) / 1000;
+    const slope = 9.80665 * Math.sin(((state.config.env?.elevationAngle ?? 45) * Math.PI) / 180), step = 1e-4;
+    let s = 0, v = 0;
+    for (let i = 0; s < tubeLen && t < 1; i++) {
+      const P = P0 * Math.pow(V_air0 / (V_total - V_w - A_tube * (tubeLen - s)), gamma), dP = P - P_atm;
+      if (dP <= 10) break;
+      const thrust = dP * (A_tube + (V_w > 0 ? 2 * gap : 0));
+      if (i % 10 === 0) table.push({ t, thrust, waterFrac: V_w / Math.max(1e-6, V_water0), waterMassKg: V_w * rho_w });
+      v += (thrust / (dry + V_w * rho_w) - slope) * step;
+      if (v <= 0) break;
+      s += v * step; t += step;
+      V_w = Math.max(0, V_w - gap * Math.sqrt((2 * dP) / rho_w) * step);
+    }
+  }
 
   // Phase 1: liquid jet (adiabatic expansion + Bernoulli)
   while (V_w > 1e-7 && t < 3.0) {

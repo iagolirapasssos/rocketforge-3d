@@ -592,6 +592,7 @@ function pieceActions(p) {
     const j = model.joint({ ...doc.pieces[doc.stack[at - 1]] }, { ...p, slide: 0 }).overlap;
     out.push(slider('sl-slide', t('ws.slide'), +(j - (p.slide || 0)).toFixed(1), 0, +(j + 6).toFixed(1), 0.5, 'cm'));
   }
+  if (at >= 0 && model.isPressureBottle(p)) out.push(btn('join', 'add_link', 'ws.act.join', 'btn-primary'));
   if (!loose) out.push(btn('take-off', 'eject', 'ws.act.takeOff'));
   if (i.hasMouth) out.push(btn('cap', 'radio_button_unchecked', p.cap ? 'ws.act.capOff' : 'ws.act.capOn'));
   if (it.look.label && !p.finish && it.bottle) out.push(btn('label', 'label', p.label ? 'ws.act.labelOff' : 'ws.act.labelOn'));
@@ -641,6 +642,7 @@ function onAction(act) {
     case 'cut-cancel': cancelCut(); break;
     case 'flip': commit(d => model.flipPiece(d, id), { sound: 'drop' }); break;
     case 'take-off': commit(d => model.detach(d, id), { sound: 'snap' }); select(id); frameBench(); break;
+    case 'join': commit(d => model.joinBottle(d, id), { sound: 'tape' }); select(id); frameBench(); break;
     case 'cap': commit(d => { d.pieces[id].cap = !p.cap; }, { sound: 'snap' }); break;
     case 'label': commit(d => { d.pieces[id].label = !p.label; }, { sound: 'tape' }); break;
     case 'unpaint': commit(d => { d.pieces[id].finish = null; }, { sound: 'tape' }); break;

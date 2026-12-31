@@ -18,7 +18,8 @@ export default {
 
   'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinagre + bicarbonato · 200 PSI)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (agua + aire · 200 PSI)',
-  'preset.pet_600': 'PET récord 600 m (empalmado 8 L · 200 PSI)',
+  'preset.pet_600': 'Cohete PET empalmado, 8 L (200 PSI)',
+  'preset.contest': 'Cohete PET de competencia (6 botellas · vinagre 4% · 200 PSI)',
   'preset.mobfog': 'Cohete PET escolar (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Sólido intermedio, Estes C6 (90°)',
   'preset.potencia': 'Sólido de alta potencia, AeroTech F42 (90°)',
@@ -289,6 +290,7 @@ export default {
   'pet.water': 'Agua',
   'pet.pressure': 'Presión',
   'pet.nozzle': 'Diámetro de la tobera',
+  'pet.launchTube': 'Tubo de la base dentro de la botella',
   'pet.dryMass': 'Masa de la botella vacía',
   'pet.co2Pressure': 'Presión de CO2 de la reacción',
   'pet.acidity': 'Acidez del vinagre',

@@ -24,7 +24,8 @@ export default {
   // Example rockets
   'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinegar + baking soda · 200 PSI)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (water + air · 200 PSI)',
-  'preset.pet_600': 'PET record 600 m (spliced 8 L · 200 PSI)',
+  'preset.pet_600': 'PET rocket, spliced 8 L (200 PSI)',
+  'preset.contest': 'Contest PET rocket (6 bottles · 4% vinegar · 200 PSI)',
   'preset.mobfog': 'School PET rocket (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Intermediate solid, Estes C6 (90°)',
   'preset.potencia': 'High power solid, AeroTech F42 (90°)',
@@ -307,6 +308,7 @@ export default {
   'pet.water': 'Water fill',
   'pet.pressure': 'Pressure',
   'pet.nozzle': 'Nozzle diameter',
+  'pet.launchTube': 'Launch tube inside the bottle',
   'pet.dryMass': 'Empty bottle mass',
   'pet.co2Pressure': 'CO2 pressure from the reaction',
   'pet.acidity': 'Vinegar acidity',
