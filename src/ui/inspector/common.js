@@ -109,7 +109,7 @@ export function bindStageCd(index) {
     if (e.target.checked) Object.assign(st, { overrideCd: +(state.aeroMetrics?.cdBase || 0.4).toFixed(2), overrideSubcomponentsCd: true });
     else { delete st.overrideCd; delete st.overrideSubcomponentsCd; }
   }));
-  if (document.getElementById('in-stage-cd')) bindInput('in-stage-cd', stageSettings(state.config, index), 'overrideCd');
+  if (document.getElementById('in-stage-cd')) bindInput('in-stage-cd', stageSettings(state.config, index), 'overrideCd', '', { rerender: true });
 }
 
 /** Material, color and texture block. */
