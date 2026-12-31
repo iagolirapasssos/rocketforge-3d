@@ -103,7 +103,7 @@ export const PRESETS = {
       dryMassG: 97,
       vinegarAcidity: 8,
       vinegarML: 760,
-      bakingSodaG: 85
+      bakingSodaG: 70
     },
     env: {
       elevationAngle: 42,
@@ -220,7 +220,7 @@ export const PRESETS = {
       dryMassG: 97,
       vinegarAcidity: 8,
       vinegarML: 760,
-      bakingSodaG: 85
+      bakingSodaG: 70
     },
     env: {
       elevationAngle: 42,
@@ -587,7 +587,7 @@ export const PRESETS = {
       dryMassG: 54,
       vinegarAcidity: 8,
       vinegarML: 760,
-      bakingSodaG: 85
+      bakingSodaG: 70
     },
     env: {
       elevationAngle: 86,
@@ -726,7 +726,7 @@ export const PRESETS = {
       dryMassG: 54,
       vinegarAcidity: 8,
       vinegarML: 760,
-      bakingSodaG: 85
+      bakingSodaG: 70
     },
     env: {
       elevationAngle: 88,

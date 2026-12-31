@@ -23,7 +23,8 @@ The interface is in **English** (default), **Português** and **Español**.
   paint, motors) with real shapes, sizes and weights. Every cut updates weight, balance and range,
   a string test shows whether the rocket is stable, and the finished rocket opens in the technical
   editor, the simulation and `.ork` files. Fins can also be molded to the shoulder of the bottle, so
-  the rocket needs no skirt. Short on time? **Do it for me** does the next step.
+  the rocket needs no skirt, and **Join another bottle** adds a second, third or sixth bottle to the
+  same tank. Short on time? **Do it for me** does the next step.
 - **Free rocket design, like OpenRocket.** Build the rocket from parts: nose cone, body tubes,
   transitions, fin sets (trapezoidal, elliptical, freeform and tube fins), launch lugs, rail
   buttons, inner tubes and clustered motor mounts, centering rings, couplers, bulkheads, engine
@@ -38,7 +39,11 @@ The interface is in **English** (default), **Português** and **Español**.
 - **Water and vinegar rockets.** PET bottle rockets powered by water and compressed air, or by the
   CO2 from vinegar and baking soda. The examples use real-world parts: 2 L bottles of about 48 g
   with 0.3 mm walls, light plastic fins on a skirt over the bottle neck and about 50 g of nose
-  weight, as in the MOBFOG (Brazilian rocket olympiad) guide.
+  weight, as in the MOBFOG (Brazilian rocket olympiad) guide. The pressure of the reaction follows
+  measurements made in PET bottles with 4 % vinegar
+  ([RBEF 40, e3504](https://www.scielo.br/j/rbef/a/S33mjkR7pcWWJGwby4GmYCL/?lang=pt)), and the base can
+  have a launch tube inside the bottle. The contest example joins six bottles, stays within the 4 %
+  rule and flies about 500 m with a light tail wind, which no single 2 L bottle can do.
 - **Physics.** Barrowman center of pressure, center of gravity, stability in calibers, ISA
   atmosphere, OpenRocket's drag method (skin friction, pressure, base, fins, tube fins, lugs and
   rail buttons) and an RK4 flight simulation with launch rod, wind, staging, boosters and
