@@ -10,6 +10,7 @@ import { loadConfig, state } from '../core/state.js';
 import { PRESETS } from '../data/presets.js';
 import { t } from '../i18n/index.js';
 import { runFlightSimulation } from '../physics/flight-simulation.js';
+import { bottleLimitPSI } from '../physics/bottle-limits.js';
 import { computeRocketPhysics } from '../physics/rocket-physics.js';
 import { updateTopHUD } from '../ui/hud.js';
 import { closeModal, openModal, showToast } from '../ui/modals.js';
@@ -388,7 +389,7 @@ function cutFins(sheetId, edit = null, on = null) {
   const size = model.finSizeFor(doc, host), it = getItem(sheetId);
   // Behind the bottle that is filled there is no wall to glue on, so its fins start out molded.
   const mold = model.canMold(doc, host) ? {
-    on: edit ? !!edit.molded : host === model.mainBottle(doc), size: model.finSizeFor(doc, host, true), flat: size,
+    on: edit ? !!edit.molded : host === model.mainBottle(doc) || !!getItem(doc.pieces[host].item).tail, size: model.finSizeFor(doc, host, true), flat: size,
     line: (root) => model.finPlace(doc, { on: host, molded: true, offset: edit?.offset || 0, points: [[0, 0], [root / 2, 1], [root, 0]] }).line,
   } : null;
   openFinCutter({
@@ -659,7 +660,7 @@ function onAction(act) {
       renderCardsState(); break;
     case 'no-power': commit(d => { d.power.kind = null; }, { sound: 'trash' }); renderCardsState(); break;
     case 'splice': commit(d => { d.power.spliced = !d.power.spliced; }, { sound: 'snap' }); break;
-    case 'pump': pumpStroke(); setPose(true); commit(d => { d.power.psi = Math.min(100, d.power.psi + 5); }, { sound: 'pump' }); break;
+    case 'pump': pumpStroke(); setPose(true); commit(d => { d.power.psi = Math.min(bottleLimitPSI(state.config.pet), d.power.psi + 5); }, { sound: 'pump' }); break;
     case 'release': commit(d => { d.power.psi = Math.max(20, d.power.psi - 10); }, { sound: 'spray' }); break;
     default:
   }

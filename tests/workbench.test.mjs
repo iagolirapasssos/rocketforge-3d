@@ -28,10 +28,13 @@ test('the catalogue is complete: unique ids, known groups, a name in every langu
 });
 
 test('bottles hold their volume and match manufacturer sizes', () => {
-  for (const b of CATALOG.filter(i => i.bottle)) assert.ok(Math.abs(outlineVolume(b.profile) / (b.vol * 1000) - 1.03) < 0.01, b.id);
+  for (const b of CATALOG.filter(i => i.bottle)) assert.ok(Math.abs((outlineVolume(b.profile) - b.solid) / (b.vol * 1000) - 1.03) < 0.01, b.id);
   // Data sheets: 1.5 L 317 x 94.4 mm, 1 L 259 x 80 mm, 0.5 L class about 200 mm tall.
   assert.ok(Math.abs(getItem('pet15').H - 31.7) < 3.2);
   assert.ok(Math.abs(getItem('pet1').H - 25.9) < 1.5);
+  // Returnable 1.5 L: its crate takes bottles up to 344 x 93.5 mm.
+  const ref = getItem('pet15thick');
+  assert.ok(ref.H > 33.5 && ref.H <= 34.4 && ref.R * 2 <= 9.35 && ref.returnable, `${ref.H}`);
   assert.ok(Math.abs(getItem('pet2').H - 31.5) < 1.5);
 });
 
@@ -178,7 +181,7 @@ test('fins mold to the shoulder of the bottle, with no skirt', () => {
   assert.ok(place.line.at(-1)[1] < -3);
 
   const molded = fly(doc), fin = state.aeroMetrics.finsets[0].geom;
-  assert.ok(fin.area > fin.liftArea * 1.1 && Math.abs(fin.liftArea - m.finMetrics(points).area) < 0.1);
+  assert.ok(fin.area > fin.liftArea * 1.1 && fin.liftArea >= m.finMetrics(points).area - 0.1);
   assert.ok(Math.abs(fin.depth + place.line.at(-1)[1]) < 0.05, 'the simulator sees the same curve');
 
   // The same fin on the straight wall sits further forward and steers less.
@@ -248,4 +251,45 @@ test('a rocket with almost no stability margin glides, a stable one falls like a
   assert.ok(loose.margin < 0.15 && firm.margin > 0.2, `${loose.margin} ${firm.margin}`);
   assert.ok(firm.hang < 1.06, `stable: ${firm.hang}`);
   assert.ok(loose.hang > firm.hang + 0.03, `glide: ${loose.hang} against ${firm.hang}`);
+});
+
+test('printed nose and tail close a returnable bottle, and only that bottle goes to 200 PSI', () => {
+  const build = (bottle, nose, tail) => {
+    const doc = m.emptyDoc(), b = m.addBody(doc, bottle);
+    m.attach(doc, m.addBody(doc, nose, { loose: true }).id, 0);
+    const t = m.addBody(doc, tail, { loose: true });
+    m.attach(doc, t.id, doc.stack.length);
+    assert.equal(m.defaultFinHost(doc), t.id, 'the tail holds the fins');
+    m.addFins(doc, { sheet: 'printed1', points: [[0, 0], [9, 10], [12, 10], [5, 0]], count: 3, on: t.id, molded: true });
+    Object.assign(doc.power, { kind: 'water', psi: 200 });
+    // The neck stays inside the tail and the wall of the tail never cuts into the bottle.
+    const { items } = m.layoutStack(doc, doc.stack), bot = items.find(o => o.id === b.id), end = items[items.length - 1];
+    for (let x = end.x; x < Math.min(bot.x + bot.info.L, end.x + end.info.L); x += 0.25) {
+      assert.ok(end.info.rAt(x - end.x) - end.info.wall >= bot.info.rAt(x - bot.x) - 0.06, `${bottle} at ${x.toFixed(1)} cm`);
+    }
+    return doc;
+  };
+  for (const [bottle, nose, tail, psi] of [['pet15thick', 'printedNose15', 'printedTail15', 200], ['pet15thick', 'printedLong15', 'printedShort15', 200], ['pet2thick', 'printedNose2', 'printedTail2', 200], ['pet15', 'printedNose15', 'printedTail15', 100]]) {
+    const doc = build(bottle, nose, tail), cfg = m.compile(doc);
+    assert.equal(cfg.pet.pressurePSI, psi, bottle);
+    assert.equal(cfg.pet.returnable, psi === 200);
+    doc.power.kind = 'vinegar';
+    const { a, s } = fly(doc);
+    assert.ok(state.config.pet.pressurePSI <= psi, `${bottle} ${state.config.pet.pressurePSI} PSI`);
+    assert.ok(a.totalMassDry > 90 && a.totalMassDry < 260 && s.range > 20, `${a.totalMassDry} g, ${s.range} m`);
+    assert.ok(cfg.components.some(c => c.type === 'transition' && c.children.some(k => k.type === 'finset' && k.crossSection === 'airfoil')) || cfg.components.some(c => c.children?.some(k => k.type === 'finset')));
+  }
+  // The temperature set in the Editor comes back with the rocket.
+  const doc = build('pet2thick', 'printedNose2', 'printedTail2'); doc.power.kind = 'vinegar';
+  const cfg = m.compile(doc); cfg.pet.liquidTempC = 60;
+  m.keepTuning(doc, cfg);
+  assert.equal(m.compile(doc).pet.liquidTempC, 60);
+});
+
+test('turning a piece does not change another one just like it', () => {
+  const doc = m.emptyDoc(), a = m.addBody(doc, 'printedTail2', { loose: true });
+  assert.ok(m.pieceInfo(a).rAt(0) > 5);
+  m.flipPiece(doc, a.id);
+  const b = m.addBody(doc, 'printedTail2', { loose: true });
+  assert.ok(m.pieceInfo(b).rAt(0) > 5 && m.pieceInfo(a).rAt(0) < 2);
 });

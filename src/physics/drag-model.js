@@ -130,9 +130,16 @@ export function noseDragCurve(shape, param, fineness, sinJoint) {
   return curve;
 }
 
-/** Turbulent skin friction coefficient with compressibility correction (no roughness). */
-function frictionCf(Re, M) {
-  let cf = Re < 1e4 ? 1.48e-2 : 1 / sq(1.5 * Math.log(Re) - 5.6);
+/**
+ * Skin friction coefficient with compressibility correction (no roughness). The air is turbulent from
+ * the start, unless the surface is `mirror` smooth: then it begins laminar and trips at Re 5.39e5
+ * (equations 3.77 to 3.80 of the OpenRocket documentation).
+ */
+function frictionCf(Re, M, mirror = false) {
+  const turbulent = 1 / sq(1.5 * Math.log(Math.max(Re, 1e4)) - 5.6);
+  let cf = mirror
+    ? (Re < 1e4 ? 1.33e-2 : Re < 5.39e5 ? 1.328 / Math.sqrt(Re) : turbulent - 1700 / Re)
+    : (Re < 1e4 ? 1.48e-2 : turbulent);
   const c1 = M < 1.1 ? 1 - 0.1 * M * M : 1;
   const c2 = M > 0.9 ? 1 / Math.pow(1 + 0.15 * M * M, 0.58) : 1;
   if (M < 0.9) cf *= c1;
@@ -160,9 +167,12 @@ export function evaluateDrag(model, v, M, nu = 1.5e-5, thrustingArea = 0) {
   const Aref = model.Aref;
   const Lm = Math.max(0.01, model.length / 100);
   const Re = Math.max(1, v * Lm / nu);
-  const cf = frictionCf(Re, M);
+  const cf = frictionCf(Re, M), cfMirror = frictionCf(Re, M, true);
   const rc = roughnessCorrection(M);
-  const cfFor = (rough) => Math.max(cf, 0.032 * Math.pow(Math.max(0, rough) / Lm, 0.2) * rc);
+  // Fins are short: on a mirror finish the air over them stays laminar by their own chord.
+  const cfFor = (rough, chord = 0) => (rough > 0
+    ? Math.max(cf, 0.032 * Math.pow(rough / Lm, 0.2) * rc)
+    : chord > 0 ? frictionCf(Math.max(1, (v * chord) / 100 / nu), M, true) : cfMirror);
   const stag = stagnationCd(M), base = baseCd(M);
 
   let bodyFriction = 0, otherFriction = 0, pressure = 0, baseDrag = 0;
@@ -180,7 +190,7 @@ export function evaluateDrag(model, v, M, nu = 1.5e-5, thrustingArea = 0) {
   bodyFriction *= model.bodyCorrection;
 
   for (const f of model.fins) {
-    otherFriction += f.count * cfFor(f.rough) * (1 + 2 * f.thickness / Math.max(1e-6, f.mac)) * 2 * f.area / Aref;
+    otherFriction += f.count * cfFor(f.rough, f.mac) * (1 + 2 * f.thickness / Math.max(1e-6, f.mac)) * 2 * f.area / Aref;
     let le;
     if (f.cross === 'square') le = stag;
     else if (M < 0.9) le = Math.pow(1 - M * M, -0.417) - 1;

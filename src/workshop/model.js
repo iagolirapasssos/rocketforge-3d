@@ -19,6 +19,8 @@
  */
 import { markBuilt } from '../core/bench-parts.js';
 import { shapeRadius } from '../core/shapes.js';
+import { DEFAULT_LIQUID_C } from '../physics/bottle-gas.js';
+import { bakingSodaForLimit, bottleLimitPSI } from '../physics/bottle-limits.js';
 import { CATALOG, getItem } from './catalog.js';
 
 let counter = 0;
@@ -92,7 +94,9 @@ export function pieceInfo(p) {
   let info = cache.get(key);
   if (!info) {
     const L = p.y1 - p.y0;
-    const yAt = (s) => (p.flip ? p.y0 + s : p.y1 - s);
+    // Its own copy: the piece may be turned or cut later, while the cache keeps this entry.
+    const { y0, y1, flip } = p;
+    const yAt = (s) => (flip ? y0 + s : y1 - s);
     const rAt = (s) => outlineRadius(item, yAt(Math.max(0, Math.min(L, s))));
     const hasMouth = !!item.bottle && p.y1 > item.H - 0.05;
     const lowOpen = p.y0 > 0.05 || !item.closedBottom && !(item.nose && !item.openBottom);
@@ -388,6 +392,9 @@ export function suggestedCuts(p) {
 
 /** Default place for fins: the piece at the tail with a straight wall. */
 export function defaultFinHost(doc) {
+  // A printed tail is made to hold the fins.
+  const last = doc.stack[doc.stack.length - 1];
+  if (last && getItem(doc.pieces[last].item).tail) return last;
   for (let i = doc.stack.length - 1; i >= 0; i--) {
     const [a, b] = straightRange(doc.pieces[doc.stack[i]]);
     if (b - a >= 4) return doc.stack[i];
@@ -579,6 +586,10 @@ function compileStack(doc, ids, { isMain }) {
   });
   for (const list of visible.values()) {
     const { it } = list[0], { info, piece } = it;
+    // The edge of a printed sleeve, at the end that holds the bottle.
+    if (info.item.lip && !piece.flip) {
+      if (info.item.nose ? piece.y0 < 0.05 : piece.y1 > info.item.H - 0.05) list[info.item.nose ? list.length - 1 : 0].c.kit.lip = true;
+    }
     list.forEach((v, i) => {
       const s0 = i ? v.a - it.x : 0, s1 = i < list.length - 1 ? list[i + 1].a - it.x : info.L;
       const y = (s) => (piece.flip ? piece.y0 + s : piece.y1 - s);
@@ -703,7 +714,7 @@ export function compile(doc) {
       type: 'finset', ...(place.line ? { molded: true } : {}), nameKey: 'part.fins', mode: 'freeform', count: f.count, points: pts,
       rootChord: +met.root.toFixed(2), tipChord: +(met.root / 2).toFixed(2), span: met.span, sweep: +(met.root / 3).toFixed(2),
       thickness: sh.thickness, density: +(sh.gsm / sh.thickness).toFixed(1), materialType: 'bulk', material: sh.material,
-      color: f.color || sh.look.tone || '#e2e8f0', texture: 'auto', rotationDeg: f.angle || 0, cant: 0, crossSection: 'square',
+      color: f.color || sh.look.tone || '#e2e8f0', texture: 'auto', rotationDeg: f.angle || 0, cant: 0, crossSection: sh.edge || 'square',
       kit: { sheet: f.sheet, color: f.color },
     }, place.x + Math.min(0, ...pts.map(p => p[0])));
   }
@@ -755,16 +766,18 @@ export function compile(doc) {
   const bottles = main ? doc.stack.filter(id => isPressureBottle(doc.pieces[id])) : [];
   const vol = main ? (pw.spliced ? bottles : [main]).reduce((v, id) => v + getItem(doc.pieces[id].item).vol, 0) : 2;
   const waterish = !solid;
+  const returnable = !!main && (pw.spliced ? bottles : [main]).every(id => getItem(doc.pieces[id].item).returnable);
+  const mix = { volumeL: +vol.toFixed(2), returnable, vinegarAcidity: 4, vinegarML: Math.round(vol * 1000 * 0.35) };
+  mix.bakingSodaG = bakingSodaForLimit(mix);
   return applyTuning(doc, {
     formatVersion: 3, name: doc.name || '', nameKey: doc.name ? undefined : 'ws.myRocket',
     propulsionMode: solid ? 'solid' : pw.kind === 'vinegar' ? 'vinegar' : 'pet',
     finish: 'regular', components: comps,
     motor,
     pet: {
-      volumeL: +vol.toFixed(2), waterPct: pw.waterPct, pressurePSI: pw.psi, nozzleMm: 21.5,
+      waterPct: pw.waterPct, pressurePSI: Math.min(pw.psi, bottleLimitPSI(mix)), nozzleMm: 21.5,
       dryMassG: main ? +(pieceInfo(doc.pieces[main]).mass - (doc.pieces[main].cap ? CAP_MASS : 0)).toFixed(1) : 48,
-      vinegarAcidity: 4, vinegarML: Math.round(vol * 1000 * 0.35), bakingSodaG: Math.round(vol * 28),
-      launchTubeCm: 0,
+      ...mix, launchTubeCm: 0, liquidTempC: DEFAULT_LIQUID_C,
     },
     env: { elevationAngle: waterish ? 45 : 90, windSpeed: 0, rodLength: waterish ? 0.9 : 1.2, vacuum: false },
     stages: [{ name: '', separationEvent: 'ejection', separationDelay: 0 }],
@@ -774,7 +787,7 @@ export function compile(doc) {
 
 /** The bottle setup that editor settings such as volume and mass belong to. */
 const bottleKey = (doc) => { const id = mainBottle(doc); return id ? `${doc.pieces[id].item}|${!!doc.power.spliced}` : ''; };
-const PET_TUNING = ['volumeL', 'nozzleMm', 'dryMassG', 'vinegarAcidity', 'vinegarML', 'bakingSodaG', 'launchTubeCm'];
+const PET_TUNING = ['volumeL', 'nozzleMm', 'dryMassG', 'vinegarAcidity', 'vinegarML', 'bakingSodaG', 'launchTubeCm', 'liquidTempC', 'returnable'];
 
 /**
  * Brings the propulsion and launch settings of a design changed in the editor back to its bench
@@ -909,7 +922,7 @@ export function doStep(doc, step) {
     case 'fins': {
       const host = defaultFinHost(doc);
       if (!host) return [];
-      const molded = isPressureBottle(doc.pieces[host]) && canMold(doc, host);
+      const molded = (isPressureBottle(doc.pieces[host]) || !!getItem(doc.pieces[host].item).tail) && canMold(doc, host);
       const { root, span } = finSizeFor(doc, host, molded);
       const f = addFins(doc, { molded, sheet: it?.bottle ? 'polionda2' : 'balsa2', color: it?.bottle ? '#2563eb' : null, points: finFromTemplate('classic', root, span), count: 3, on: host });
       return [f.id];

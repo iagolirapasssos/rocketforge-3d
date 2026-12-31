@@ -8,6 +8,7 @@
  *
  * Sizes and masses are typical values: PET bottles follow manufacturers' data sheets (28 mm neck),
  * the nose, skirt and weight suggestions follow the MOBFOG practical guide (oba.org.br).
+ * Returnable bottles are the ones with a thick wall; only they may be filled to 200 PSI (bottle-limits.js).
  * Names live in src/i18n/locales/workshop.js as kit.<id>.
  */
 
@@ -30,9 +31,10 @@ export function outlineVolume(profile) {
 /**
  * Outline of a soda bottle. The straight part gets the length that makes the bottle hold
  * `vol` liters (plus the usual 3% head space), as in the real thing.
+ * `solid` is what a thick wall and a deep base take from the inside (cm³).
  * `waist` narrows the grip area, `ribs` adds the grooves of water bottles.
  */
-function bottleOutline({ vol, R, shoulder, waist = 0, ribs = 0, neckR = NECK_R, neckH = NECK_H }) {
+function bottleOutline({ vol, R, shoulder, solid = 0, waist = 0, ribs = 0, neckR = NECK_R, neckH = NECK_H }) {
   const base = [[0.7 * R, 0], [0.86 * R, 0.07 * R], [0.95 * R, 0.22 * R], [R, 0.5 * R]];
   const make = (body) => {
     const pts = base.map(p => [...p]);
@@ -56,7 +58,7 @@ function bottleOutline({ vol, R, shoulder, waist = 0, ribs = 0, neckR = NECK_R, 
   let lo = 0.5, hi = 80;
   for (let i = 0; i < 40; i++) {
     const mid = (lo + hi) / 2;
-    if (outlineVolume(make(mid)) < vol * 1030) lo = mid; else hi = mid;
+    if (outlineVolume(make(mid)) < vol * 1030 + solid) lo = mid; else hi = mid;
   }
   return make(lo);
 }
@@ -74,6 +76,16 @@ const ogive = (R, H) => Array.from({ length: 25 }, (_, i) => {
   const x = H * (1 - i / 24), rho = (R * R + H * H) / (2 * R);
   return [Math.max(0, Math.sqrt(Math.max(0, rho * rho - (H - x) ** 2)) + R - rho), H - x];
 });
+/** Printed nose over the bottom of a bottle: a sleeve that grips the wall and a Haack curve in front. */
+const printedNose = (R, H, sleeve) => [[R, 0], ...Array.from({ length: 25 }, (_, i) => {
+  const a = Math.acos(1 - 2 * (1 - i / 24));
+  return [R * Math.sqrt(Math.max(0, (a - Math.sin(2 * a) / 2) / Math.PI)), sleeve + (H * i) / 24];
+})];
+/** Printed tail over the shoulder and the neck of a bottle: from a sleeve of radius R down to radius r. */
+const printedTail = (R, r, H, sleeve) => [...Array.from({ length: 25 }, (_, i) => {
+  const u = 1 - i / 24;
+  return [r + (R - r) * (1 - Math.pow(u, 1.45)), (H * i) / 24];
+}), [R, H + sleeve]];
 const cone = (R, H, tip = 0) => [[R, 0], [tip, H]];
 
 /* ------------------------------------------------------------------ */
@@ -94,8 +106,8 @@ export const GROUPS = [
 ];
 
 const pet = (id, o, look) => ({
-  id, group: 'bottles', kind: 'body', profile: bottleOutline(o), vol: o.vol, mass: o.mass, wall: o.wall || 0.3,
-  density: 1.38, material: 'pet', bottle: true, soft: true, closedBottom: true, closedTop: true,
+  id, group: 'bottles', kind: 'body', profile: bottleOutline(o), vol: o.vol, solid: o.solid || 0, mass: o.mass, wall: o.wall || 0.3,
+  density: 1.38, material: 'pet', bottle: true, returnable: !!o.returnable, soft: true, closedBottom: true, closedTop: true,
   shoulder: o.shoulder, look: { surface: 'pet', tint: '#dff1fb', cap: '#dc2626', petals: true, ...look },
 });
 const tube = (id, R, H, mass, look, o = {}) => ({
@@ -104,16 +116,29 @@ const tube = (id, R, H, mass, look, o = {}) => ({
 const nose = (id, profile, mass, look, o = {}) => ({
   id, group: 'noses', kind: 'body', profile, mass, wall: 1, density: 1, material: 'matte', nose: true, closedTop: true, look, ...o,
 });
+/** Tail pieces are open at both ends, wide end toward the nose; `lip`: the edge on the bottle is printed down to nothing. Printed parts weigh what their wall weighs. */
+const tail = (id, profile, look) => ({ id, group: 'noses', kind: 'body', profile, mass: 0, wall: 0.6, density: 1.24, material: 'pla', tail: true, lip: true, look });
+const printedMass = (item) => {
+  let area = 0;
+  for (let i = 1; i < item.profile.length; i++) {
+    const [r0, a] = item.profile[i - 1], [r1, b] = item.profile[i];
+    area += Math.PI * (r0 + r1) * Math.hypot(b - a, r1 - r0);
+  }
+  return +(area * (item.wall / 10) * 1.24).toFixed(1);
+};
 
 const BODIES = [
   pet('pet2', { vol: 2, R: 5.25, shoulder: 9, mass: 48 }, { label: 'cola' }),
   pet('pet2green', { vol: 2, R: 5.25, shoulder: 9, mass: 48 }, { tint: '#4fae5a', cap: '#15803d', label: 'guarana' }),
   pet('pet2orange', { vol: 2, R: 5.3, shoulder: 8, mass: 47 }, { cap: '#f97316', label: 'orange' }),
   pet('pet2curvy', { vol: 2, R: 5.4, shoulder: 11, waist: 0.12, mass: 50 }, { cap: '#7f1d1d', label: 'classic' }),
-  pet('pet2thick', { vol: 2, R: 5.1, shoulder: 10, waist: 0.08, mass: 97, wall: 0.6 }, { tint: '#d7e6e2', cap: '#b91c1c', label: 'returnable' }),
+  pet('pet2thick', { vol: 2, R: 5.1, shoulder: 10, waist: 0.08, mass: 97, wall: 0.6, returnable: true }, { tint: '#d7e6e2', cap: '#b91c1c', label: 'returnable' }),
   pet('pet3', { vol: 3, R: 6.1, shoulder: 9.5, mass: 62 }, { cap: '#1d4ed8', label: 'cola' }),
   pet('pet25', { vol: 2.5, R: 5.6, shoulder: 9.5, mass: 54 }, { cap: '#dc2626', label: 'cola' }),
   pet('pet15', { vol: 1.5, R: 4.72, shoulder: 9, mass: 43 }, { cap: '#0f766e', label: 'lemon' }),
+  // Returnable 1.5 L Coca-Cola bottle (Ref PET, in Brazil since 2008): at most 93.5 x 344 mm to fit its crate (Pisani
+  // ML 1215), about 107 g (a 77 g one is 28% lighter than the average, Sidel 2023) and a 0.6 mm wall (US 5409983).
+  pet('pet15thick', { vol: 1.5, R: 4.675, shoulder: 14, waist: 0.1, solid: 125, mass: 107, wall: 0.6, returnable: true }, { tint: '#d7e6e2', cap: '#b91c1c', label: 'returnable' }),
   pet('pet1', { vol: 1, R: 4, shoulder: 7.5, mass: 35 }, { cap: '#dc2626', label: 'cola' }),
   pet('pet600', { vol: 0.6, R: 3.4, shoulder: 6, waist: 0.07, mass: 25 }, { cap: '#dc2626', label: 'cola' }),
   pet('pet250', { vol: 0.25, R: 2.7, shoulder: 4.5, mass: 18 }, { cap: '#15803d', label: 'guarana' }),
@@ -162,6 +187,12 @@ const BODIES = [
   nose('yogurt', [[3.2, 0], [3.2, 0.4], [2.5, 6.5]], 5, { surface: 'plastic', tone: '#fbcfe8' }, { openBottom: true, wall: 0.4, material: 'abs' }),
   nose('printedOgive', ogive(2.08, 11), 21, { surface: 'printed', tone: '#f97316' }, { openBottom: true, material: 'pla', wall: 1.2 }),
   nose('printedBig', ogive(5.25, 16), 62, { surface: 'printed', tone: '#0ea5e9' }, { openBottom: true, material: 'pla', wall: 1 }),
+  nose('printedNose15', printedNose(4.75, 7.6, 2.5), 0, { surface: 'printed', tone: '#0ea5e9' }, { openBottom: true, material: 'pla', wall: 0.6, lip: true }),
+  nose('printedLong15', printedNose(4.75, 18, 2.5), 0, { surface: 'printed', tone: '#dc2626' }, { openBottom: true, material: 'pla', wall: 0.6, lip: true }),
+  tail('printedTail15', printedTail(4.75, 1.75, 21, 2.5), { surface: 'printed', tone: '#0ea5e9' }),
+  tail('printedShort15', printedTail(4.75, 2.2, 13.5, 2.5), { surface: 'printed', tone: '#dc2626' }),
+  nose('printedNose2', printedNose(5.2, 8.2, 2.5), 0, { surface: 'printed', tone: '#0ea5e9' }, { openBottom: true, material: 'pla', wall: 0.6, lip: true }),
+  tail('printedTail2', printedTail(5.2, 1.75, 24, 2.5), { surface: 'printed', tone: '#0ea5e9' }),
   nose('balsaNose', ogive(1.24, 7), 4.5, { surface: 'balsa' }, { material: 'balsa', density: 0.16 }),
   nose('spinTop', dome(2.6, 5.5, 0.8), 32, { surface: 'wood', tone: '#c98d4b' }, { material: 'plywood', density: 0.6 }),
   nose('softBall', sphere(4), 26, { surface: 'foam', tone: '#3b82f6' }, { density: 0.1 }),
@@ -203,6 +234,7 @@ const SHEETS = [
   sheet('canSheet', 0.1, 270, 'aluminum', { surface: 'metal' }),
   sheet('carbon1', 1, 1550, 'carbon', { surface: 'carbon' }),
   sheet('fiber15', 1.5, 2775, 'fiberglass', { surface: 'fiberglass', tone: '#d9e6c8' }),
+  sheet('printed1', 1, 1240, 'pla', { surface: 'printed', tone: '#f97316' }, { colors: true, edge: 'airfoil' }),
   sheet('printed2', 2, 1800, 'pla', { surface: 'printed', tone: '#f97316' }, { colors: true }),
 ];
 
@@ -321,6 +353,7 @@ const BY_ID = new Map(CATALOG.map(i => [i.id, i]));
 
 for (const it of CATALOG) {
   if (it.kind !== 'body') continue;
+  if (!it.mass) it.mass = printedMass(it);
   it.H = it.profile[it.profile.length - 1][1];
   it.R = Math.max(...it.profile.map(p => p[0]));
 }

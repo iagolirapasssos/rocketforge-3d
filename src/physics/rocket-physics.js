@@ -83,7 +83,8 @@ const FIN_COUNT_FACTOR = [1, 1, 1, 1, 1, 0.948, 0.913, 0.854, 0.81, 0.75];
  * Mach-dependent (Prandtl-Glauert below Mach 1).
  */
 export function finSetAero(fin, geom, x0, parentR, Dref, mach = 0.1) {
-  const S = geom.span;
+  // Fins molded to a slender tail start closer to the axis: more span over a thinner body.
+  const S = geom.liftSpan ?? geom.span, r = Math.max(0, parentR - (S - geom.span));
   if (S <= 0 || !((geom.liftArea ?? geom.area) > 0)) return { cn: 0, x: x0 };
   const Aref = Math.PI * (Dref / 2) ** 2;
   const area = geom.liftArea ?? geom.area;
@@ -94,7 +95,7 @@ export function finSetAero(fin, geom, x0, parentR, Dref, mach = 0.1) {
   const beta = Math.sqrt(Math.max(0.05, 1 - Math.min(0.95, mach) ** 2));
   const cnOne = (2 * Math.PI * aspect * (area / Aref)) / (2 + Math.sqrt(4 + (beta * aspect / Math.cos(sweepMid)) ** 2));
   const n = fin.count || 3;
-  const kInterference = 1 + parentR / (S + parentR);
+  const kInterference = 1 + r / (S + r);
   const cn = cnOne * (n / 2) * (FIN_COUNT_FACTOR[Math.min(9, n)] ?? 0.75) * kInterference;
   return { cn, x: x0 + geom.xcpLocal };
 }
@@ -317,11 +318,13 @@ function finishBodies(drag, list) {
         }
       }
       if (b.noDrag) { out.frontal = 0; out.boattail = 0; out.noseCurve = null; }
-      // A step up from the previous body faces the air; a step down leaves a base.
+      // A step up from the previous body faces the air; a step down leaves a base. The edge of a printed
+      // sleeve is a ramp (kit.lip): up to 2 mm of wall it does not stop the air.
       const prevR = prev ? prev.aftR : 0;
-      if (!b.noDrag && prev && prevR < foreR) out.disk += Math.PI * (foreR * foreR - prevR * prevR);
+      const ramp = (step) => b.c.kit?.lip && step <= 0.2;
+      if (!b.noDrag && prev && prevR < foreR && !ramp(foreR - prevR)) out.disk += Math.PI * (foreR * foreR - prevR * prevR);
       const nextR = next ? next.foreR : 0;
-      if (!b.noDrag && nextR < aftR) out.baseArea = Math.PI * (aftR * aftR - nextR * nextR);
+      if (!b.noDrag && nextR < aftR && !ramp(aftR - nextR)) out.baseArea = Math.PI * (aftR * aftR - nextR * nextR);
       drag.bodies.push(out);
     });
   }
