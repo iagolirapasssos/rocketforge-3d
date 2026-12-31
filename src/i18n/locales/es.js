@@ -509,6 +509,7 @@ export default {
   'insp.openrocketOptions': 'Opciones de OpenRocket',
   'insp.overrideCG': 'Fijar el CG',
   'insp.overrideCd': 'Fijar el coeficiente de arrastre',
+  'insp.overrideCdAll': 'Fijar el arrastre de todo el cohete',
   'insp.overrideHint': 'Masa calculada de esta pieza: {g} g.',
   'insp.overrideMass': 'Fijar la masa',
   'insp.overrideSub': 'Incluye las piezas de adentro',

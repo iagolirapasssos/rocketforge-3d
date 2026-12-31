@@ -534,6 +534,7 @@ export default {
   'insp.openrocketOptions': 'OpenRocket options',
   'insp.overrideCG': 'Set the CG',
   'insp.overrideCd': 'Set the drag coefficient',
+  'insp.overrideCdAll': 'Set the drag coefficient of the whole rocket',
   'insp.overrideHint': 'Calculated mass of this part: {g} g.',
   'insp.overrideMass': 'Set the mass',
   'insp.overrideSub': 'Includes the parts inside',

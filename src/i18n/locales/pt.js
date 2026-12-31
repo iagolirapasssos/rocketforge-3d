@@ -509,6 +509,7 @@ export default {
   'insp.openrocketOptions': 'Opções do OpenRocket',
   'insp.overrideCG': 'Definir o CG',
   'insp.overrideCd': 'Definir o coeficiente de arrasto',
+  'insp.overrideCdAll': 'Definir o arrasto do foguete inteiro',
   'insp.overrideHint': 'Massa calculada desta peça: {g} g.',
   'insp.overrideMass': 'Definir a massa',
   'insp.overrideSub': 'Inclui as peças de dentro',
