@@ -40,6 +40,7 @@ export default {
   'hud.ballast': 'lastro',
   'hud.motorCase': 'Motor {name}',
   'hud.unstable': 'Instável: o CP está à frente do CG. Coloque peso no nariz ou aletas maiores (pelo menos 1,0 calibre).',
+  'hud.marginal': 'Estabilidade baixa: o CP está atrás do CG, mas a menos de 1,0 calibre. Coloque peso no nariz ou aletas maiores.',
   'hud.overstable': 'Estável demais: o foguete vai virar forte contra o vento. Aletas menores ou menos peso no nariz ajudam.',
 
   'tree.title': 'Peças',

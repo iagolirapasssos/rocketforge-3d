@@ -73,6 +73,8 @@ function measure(d) {
   try { return { ...computeRocketPhysics() }; } finally { state.config = before; }
 }
 const stabilityOf = (d) => measure(d)?.stabilityRef ?? -9;
+/** Stability in calibers as the screen shows it, so 1.00 cal already counts as 1 caliber. */
+const shownMargin = (m) => Math.round(m.stabilityRef * 100) / 100;
 
 // Older projects have no outline in their parts.
 const shape = (cfg, skip = ['id', 'pid', 'outline']) => JSON.stringify(cfg.components, (k, v) => (skip.includes(k) ? undefined : v));
@@ -416,7 +418,7 @@ function cutFins(sheetId, edit = null, on = null) {
 /* Guided steps                                                        */
 /* ------------------------------------------------------------------ */
 
-const next = () => model.nextStep(doc, doc.stack.length && doc.fins.length && metrics ? metrics.stabilityRef : null);
+const next = () => model.nextStep(doc, doc.stack.length && doc.fins.length && metrics ? shownMargin(metrics) : null);
 
 /** Guides the hands of the builder through the next step. */
 function letsGo() {
@@ -496,7 +498,7 @@ function stringTest() {
 function renderAll() { renderSteps(); renderGauge(); renderActions(); renderTools(); }
 
 function renderSteps() {
-  const stab = doc.fins.length && metrics ? metrics.stabilityRef : null;
+  const stab = doc.fins.length && metrics ? shownMargin(metrics) : null;
   const cur = model.nextStep(doc, stab);
   byId('bench-steps').innerHTML = model.buildSteps(doc, stab).map(s => `<button data-step="${s.id}" class="ws-step ${s.done ? 'done' : ''} ${s.id === cur ? 'now' : ''}">${icon(s.done ? 'check_circle' : s.id === cur ? 'radio_button_checked' : 'radio_button_unchecked')}${t(`ws.step.${s.id}`)}</button>`).join('');
   const box = byId('bench-hint');
@@ -521,7 +523,7 @@ function renderGauge() {
   byId('gauge-len').textContent = m ? `${m.totalLength.toFixed(1)} cm` : '0 cm';
   byId('gauge-far-label').textContent = t(liquid ? 'ws.gauge.range' : 'ws.gauge.height');
   byId('gauge-far').textContent = flight && doc.fins.length && m.stabilityRef >= 0.3 ? `${Math.round(liquid ? flight.range : flight.apogeeAlt)} m` : '-';
-  const s = m && doc.fins.length ? m.stabilityRef : m ? Math.min(m.stabilityRef, 0) : null;
+  const s = m && doc.fins.length ? shownMargin(m) : m ? Math.min(m.stabilityRef, 0) : null;
   const key = s == null ? 'none' : s < 0.3 ? 'bad' : s < 1 ? 'almost' : s <= 3 ? 'good' : 'over';
   const el = byId('gauge-stab');
   el.dataset.level = key;

@@ -48,6 +48,7 @@ export default {
   'hud.ballast': 'ballast',
   'hud.motorCase': 'Motor {name}',
   'hud.unstable': 'Unstable: the CP is ahead of the CG. Add nose weight or bigger fins (at least 1.0 caliber).',
+  'hud.marginal': 'Low stability: the CP is behind the CG, but by less than 1.0 caliber. Add nose weight or bigger fins.',
   'hud.overstable': 'Overstable: the rocket will turn hard into the wind. Smaller fins or less nose weight help.',
 
   // Component tree

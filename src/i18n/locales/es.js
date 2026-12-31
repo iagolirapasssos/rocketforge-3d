@@ -40,6 +40,7 @@ export default {
   'hud.ballast': 'lastre',
   'hud.motorCase': 'Motor {name}',
   'hud.unstable': 'Inestable: el CP está delante del CG. Añade peso en la nariz o aletas más grandes (al menos 1,0 calibre).',
+  'hud.marginal': 'Estabilidad baja: el CP está detrás del CG, pero a menos de 1,0 calibre. Añade peso en la nariz o aletas más grandes.',
   'hud.overstable': 'Demasiado estable: el cohete girará con fuerza contra el viento. Aletas más pequeñas o menos peso en la nariz ayudan.',
 
   'tree.title': 'Piezas',

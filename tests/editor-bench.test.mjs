@@ -228,3 +228,18 @@ test('the best flight button finds a longer flight and applies it', () => {
     assert.ok(Math.abs(flight().range - before) < 0.01, 'one undo brings the old settings back');
   }
 });
+
+test('the stability alert only says unstable when the CP is ahead of the CG', () => {
+  open(bench('pet2', 'water'));
+  const nose = part(c => c.type === 'nosecone'), box = el('stability-alert'), seen = new Set();
+  // More weight in the nose moves the CG forward, from no margin to plenty of it
+  for (let g = 0; g <= 400; g += 5) {
+    nose.ballast = g; refreshAll();
+    const margin = Number(el('hud-stab').textContent.replace(' cal', ''));
+    const text = box.classList.contains('hidden') ? '' : box.textContent;
+    if (margin < 0) { seen.add('bad'); assert.match(text, /Unstable/, `${margin}`); }
+    else if (margin < 1) { seen.add('low'); assert.match(text, /Low stability/, `${margin}`); }
+    else if (margin <= 2.8) { seen.add('good'); assert.equal(text, '', `${margin}`); }
+  }
+  assert.ok(seen.has('low') && seen.has('good'), [...seen].join());
+});
