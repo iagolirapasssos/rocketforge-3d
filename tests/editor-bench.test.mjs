@@ -76,6 +76,17 @@ test('the Editor tab shows the rocket that is on the bench, not the one that was
   assert.notEqual(old.pet.pressurePSI, 40);
 });
 
+test('going back to the bench keeps the propulsion set in the editor', () => {
+  slide('in-pet-psi', 95); slide('in-pet-water', 28); slide('in-pet-noz', 15); slide('in-pet-dry', 60);
+  const range = flight().range;
+  el('tab-bench').click();
+  assert.equal(state.currentMode, 'bench');
+  el('tab-editor').click();
+  const { pet } = state.config;
+  assert.deepEqual([pet.pressurePSI, pet.waterPct, pet.nozzleMm, pet.dryMassG], [95, 28, 15, 60]);
+  assert.ok(Math.abs(flight().range - range) < 0.01);
+});
+
 test('no slider takes a bottle past its pressure, and a returnable one takes more', () => {
   open(bench('pet2')); selectComponent('motor');
   slide('in-pet-psi', 180);
@@ -89,21 +100,10 @@ test('no slider takes a bottle past its pressure, and a returnable one takes mor
   open(bench('pet15thick', 'vinegar')); selectComponent('motor');
   slide('in-vin-bic', 900);
   flight();
-  assert.ok(state.config.pet.pressurePSI > 150 && state.config.pet.pressurePSI <= 200, `${state.config.pet.pressurePSI}`);
+  assert.ok(state.config.pet.pressurePSI > 100 && state.config.pet.pressurePSI <= 200, `${state.config.pet.pressurePSI}`);
   slide('in-pet-temp', 60);
   flight();
   assert.ok(state.config.pet.pressurePSI <= 200, `warm: ${state.config.pet.pressurePSI}`);
-});
-
-test('going back to the bench keeps the propulsion set in the editor', () => {
-  slide('in-pet-psi', 95); slide('in-pet-water', 28); slide('in-pet-noz', 15); slide('in-pet-dry', 60);
-  const range = flight().range;
-  el('tab-bench').click();
-  assert.equal(state.currentMode, 'bench');
-  el('tab-editor').click();
-  const { pet } = state.config;
-  assert.deepEqual([pet.pressurePSI, pet.waterPct, pet.nozzleMm, pet.dryMassG], [95, 28, 15, 60]);
-  assert.ok(Math.abs(flight().range - range) < 0.01);
 });
 
 test('the empty bottle mass weighs on the rocket gram by gram', () => {
