@@ -525,7 +525,10 @@ function compileStack(doc, ids, { isMain }) {
     if (run.b > c1) segs.push({ type: 'taper', a: c1, b: run.b });
     segs.forEach((sg) => {
       const len = +(sg.b - sg.a).toFixed(2);
-      const d1 = +(2 * r(sg.a)).toFixed(2), d2 = +(2 * r(sg.b)).toFixed(2), d = +(2 * rRef).toFixed(2);
+      const d = +(2 * rRef).toFixed(2);
+      // Next to its own straight part a taper ends at the full diameter: the profile has no step there.
+      const joins = (x) => segs.some(o => o.type === 'tube' && (o.a === x || o.b === x));
+      const d1 = joins(sg.a) ? d : +(2 * r(sg.a)).toFixed(2), d2 = joins(sg.b) ? d : +(2 * r(sg.b)).toFixed(2);
       const common = { wallThickness: Math.max(0.1, item.wall), material: item.material, color: item.look.tone || item.look.tint || '#e2e8f0', texture: 'auto', children: [], name: '' };
       let c;
       if (sg.type === 'tube') c = { type: 'bodytube', length: len, diameter: d, style: 'tube', ...common };
