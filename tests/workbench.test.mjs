@@ -226,3 +226,26 @@ test('bottles joined on the bench make one long tank and never go inside each ot
   const { items } = m.layoutStack(doc, doc.stack), whole = items.filter(o => m.isPressureBottle(o.piece));
   assert.ok(whole[1].x >= whole[0].x + whole[0].info.L - 1e-6);
 });
+
+test('a rocket with almost no stability margin glides, a stable one falls like a stone', () => {
+  const air = (grams) => {
+    const doc = m.emptyDoc();
+    m.addBody(doc, 'pet2');
+    m.attach(doc, m.addBody(doc, 'printedBig', { loose: true }).id, 0);
+    m.addFins(doc, { sheet: 'printed2', points: [[0, 0], [7.4, 8], [8.9, 8], [5, 0]], count: 3, molded: true });
+    m.addWeight(doc, 'sinkers').grams = grams;
+    doc.power.kind = 'water';
+    const cfg = m.compile(doc);
+    Object.assign(cfg.pet, { waterPct: 30, pressurePSI: 175 });
+    cfg.env.elevationAngle = 30;
+    loadConfig(cfg);
+    const { simSummary } = runFlightSimulation();
+    // Flight time against a fall from the same height with no air at all.
+    return { margin: state.aeroMetrics.stabilityDry, hang: simSummary.flightTime / (2 * Math.sqrt(2 * simSummary.apogeeAlt / 9.80665)) };
+  };
+  const list = [80, 90, 100, 110, 120, 170, 260].map(air).filter(r => r.margin > 0);
+  const loose = list[0], firm = list.at(-1);
+  assert.ok(loose.margin < 0.15 && firm.margin > 0.2, `${loose.margin} ${firm.margin}`);
+  assert.ok(firm.hang < 1.06, `stable: ${firm.hang}`);
+  assert.ok(loose.hang > firm.hang + 0.03, `glide: ${loose.hang} against ${firm.hang}`);
+});

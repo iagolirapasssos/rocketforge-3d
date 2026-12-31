@@ -19,6 +19,7 @@ export default {
   'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinagre + bicarbonato · 200 PSI)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (agua + aire · 200 PSI)',
   'preset.pet_600': 'Cohete PET empalmado, 8 L (200 PSI)',
+  'preset.single': 'Una botella de 2 L al límite (300 PSI · Cd 0,12)',
   'preset.contest': 'Cohete PET de competencia (6 botellas · vinagre 4% · 200 PSI)',
   'preset.mobfog': 'Cohete PET escolar (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Sólido intermedio, Estes C6 (90°)',

@@ -25,6 +25,7 @@ export default {
   'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinegar + baking soda · 200 PSI)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (water + air · 200 PSI)',
   'preset.pet_600': 'PET rocket, spliced 8 L (200 PSI)',
+  'preset.single': 'One 2 L bottle at record settings (300 PSI · Cd 0.12)',
   'preset.contest': 'Contest PET rocket (6 bottles · 4% vinegar · 200 PSI)',
   'preset.mobfog': 'School PET rocket (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Intermediate solid, Estes C6 (90°)',

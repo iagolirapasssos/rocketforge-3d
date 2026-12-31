@@ -42,8 +42,9 @@ The interface is in **English** (default), **Português** and **Español**.
   weight, as in the MOBFOG (Brazilian rocket olympiad) guide. The pressure of the reaction follows
   measurements made in PET bottles with 4 % vinegar
   ([RBEF 40, e3504](https://www.scielo.br/j/rbef/a/S33mjkR7pcWWJGwby4GmYCL/?lang=pt)), and the base can
-  have a launch tube inside the bottle. The contest example joins six bottles, stays within the 4 %
-  rule and flies about 500 m with a light tail wind, which no single 2 L bottle can do.
+  have a launch tube inside the bottle. One example joins six bottles, stays within the 4 % rule and
+  flies about 500 m with a light tail wind. Another shows what a single 2 L bottle needs for the
+  same range: 300 PSI, a very smooth rocket and the same wind.
 - **Physics.** Barrowman center of pressure, center of gravity, stability in calibers, ISA
   atmosphere, OpenRocket's drag method (skin friction, pressure, base, fins, tube fins, lugs and
   rail buttons) and an RK4 flight simulation with launch rod, wind, staging, boosters and

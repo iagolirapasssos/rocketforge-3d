@@ -12,6 +12,20 @@ import { analyzeStack, computeRocketPhysics, dragCoefficient, kinematicViscosity
 import { computePETThermodynamics, samplePETAt } from './water-rocket.js';
 
 const G = 9.80665;
+const BODY_LIFT = 1.1;
+
+/** Side view of the main body: area (cm2) and its middle (cm from the nose). */
+function sideView(layout, lowestStage) {
+  let area = 0, moment = 0;
+  for (const it of layout.items) {
+    if ((it.stage || 0) > lowestStage || !(it.length > 0)) continue;
+    const a = it.foreD || 0, b = it.aftD || 0, nose = it.comp.type === 'nosecone';
+    const part = nose ? it.length * Math.max(a, b) * 2 / 3 : it.length * (a + b) / 2;
+    const mid = nose ? (b >= a ? 0.62 : 0.38) : a + b > 0 ? (a + 2 * b) / (3 * (a + b)) : 0.5;
+    area += part; moment += part * (it.x0 + it.length * mid);
+  }
+  return { area, x: area > 0 ? moment / area : 0 };
+}
 
 /** Time of a motor ejection charge: burnout + delay ('P' = plugged: never). */
 function ejectionTime(m) {
@@ -136,9 +150,9 @@ export function runFlightSimulation(envOverride = null) {
     if (!cache.has(key)) {
       const stages = new Set(Array.from({ length: lowestStage + 1 }, (_, i) => i));
       const st = analyzeStack(cfg, layout, { stages, boosters: boostersOn, isVessel: isLiquid ? findPressureVessel(layout) : null });
-      let mass = 0, moment = 0, cn = 0, cnm = 0;
-      for (const p of st.parts) { mass += p.mass; moment += p.mass * p.cg; cn += p.cn; cnm += p.cn * p.cp; }
-      cache.set(key, { ...st, mass, moment, cn: Math.max(0.5, cn), cp: cn > 0 ? cnm / cn : 0 });
+      let mass = 0, moment = 0, cn = 0, cnm = 0, cnm2 = 0;
+      for (const p of st.parts) { mass += p.mass; moment += p.mass * p.cg; cn += p.cn; cnm += p.cn * p.cp; cnm2 += p.cn * p.cp * p.cp; }
+      cache.set(key, { ...st, mass, moment, cn: Math.max(0.5, cn), cp: cn > 0 ? cnm / cn : 0, cn0: cn, cnm1: cnm, cnm2, side: sideView(layout, lowestStage) });
     }
     return cache.get(key);
   };
@@ -243,8 +257,22 @@ export function runFlightSimulation(envOverride = null) {
     const thrustX = thrust * Math.sin(theta);
     const thrustY = thrust * Math.cos(theta);
 
-    let ax = (thrustX + dragX) / mass;
-    let ay = (thrustY + dragY) / mass - G;
+    // Lift: at an angle to the wind the body and the fins also push sideways, along the normal of the
+    // rocket's axis. It is what keeps a rocket that turns slowly in the air for longer.
+    let liftX = 0, liftY = 0, aoa = 0, bodyLift = 0;
+    if (!anyDeployed && !env.vacuum && vRel > 1) {
+      aoa = theta - Math.atan2(vRelX, vRelY);
+      while (aoa > Math.PI) aoa -= 2 * Math.PI;
+      while (aoa < -Math.PI) aoa += 2 * Math.PI;
+      // Body lift (Galejs, as in OpenRocket): grows with the square of the angle and acts at the middle of
+      // the side view, ahead of the CP of the fins, so a rocket with little margin settles at an angle and glides.
+      bodyLift = BODY_LIFT * q * (conf.side.area / 1e4) * Math.sin(aoa) * Math.abs(Math.sin(aoa));
+      const normal = q * areaRef * conf.cn * Math.sin(aoa) * Math.abs(Math.cos(aoa)) + bodyLift;
+      liftX = normal * Math.cos(theta); liftY = -normal * Math.sin(theta);
+    }
+
+    let ax = (thrustX + dragX + liftX) / mass;
+    let ay = (thrustY + dragY + liftY) / mass - G;
     let alpha = 0;
 
     const onRod = Math.hypot(x, y) < env.rodLength && !apogeeReached;
@@ -260,16 +288,11 @@ export function runFlightSimulation(envOverride = null) {
       const momentArm = stabCal * Dm;
       const I = Math.max(0.0005, (1 / 12) * mass * L_m * L_m);
       if (vRel > 1.0) {
-        const velAngle = Math.atan2(vRelX, vRelY);
-        let aoa = theta - velAngle;
-        while (aoa > Math.PI) aoa -= 2 * Math.PI;
-        while (aoa < -Math.PI) aoa += 2 * Math.PI;
-        const cnForce = q * areaRef * conf.cn * Math.sin(aoa);
-        const torqueAero = -cnForce * momentArm;
-        const damping = -0.35 * rho * vRel * areaRef * L_m * L_m * omega;
-        let kick = 0;
-        if (stabCal < 0.6 && time > burnTime) kick = (0.6 - stabCal) * 0.45 * Math.sin(time * 9.0 + 0.5) * q * areaRef * L_m;
-        alpha = Math.max(-45, Math.min(45, (torqueAero + damping + kick) / I));
+        const cnForce = q * areaRef * conf.cn * Math.sin(aoa) * Math.abs(Math.cos(aoa));
+        const torqueAero = -cnForce * momentArm - bodyLift * (conf.side.x - prop.cg) / 100;
+        // Every lifting part resists the turn in proportion to the square of its distance from the CG.
+        const damping = -0.5 * rho * vRel * areaRef * (conf.cnm2 - 2 * prop.cg * conf.cnm1 + prop.cg * prop.cg * conf.cn0) / 1e4 * omega;
+        alpha = Math.max(-45, Math.min(45, (torqueAero + damping) / I));
       }
     } else {
       alpha = -8.0 * theta - 3.5 * omega;

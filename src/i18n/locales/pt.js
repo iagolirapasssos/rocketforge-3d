@@ -19,6 +19,7 @@ export default {
   'preset.coca_vinegar': 'Coca-Cola 2L RefPET (vinagre + bicarbonato · 200 PSI)',
   'preset.coca_water': 'Coca-Cola 2L RefPET (água + ar · 200 PSI)',
   'preset.pet_600': 'Foguete PET emendado, 8 L (200 PSI)',
+  'preset.single': 'Uma garrafa de 2 L no limite (300 PSI · Cd 0,12)',
   'preset.contest': 'Foguete PET de competição (6 garrafas · vinagre 4% · 200 PSI)',
   'preset.mobfog': 'Foguete PET escolar (MOBFOG 45° · 80 PSI)',
   'preset.intermediario': 'Sólido intermediário, Estes C6 (90°)',
