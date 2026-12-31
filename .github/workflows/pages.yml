@@ -65,7 +65,7 @@ jobs:
         run: |
           npm run build:single
           mkdir _site
-          cp -r index.html manifest.webmanifest sw.js styles src icons _site/
+          cp -r index.html google329f8a729a90c0e3.html manifest.webmanifest sw.js styles src icons _site/
           cp dist/rocketforge-3d.html _site/rocketforge-3d-offline.html
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5
