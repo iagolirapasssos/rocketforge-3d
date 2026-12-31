@@ -185,6 +185,9 @@ export function layoutStack(doc, ids) {
     if (i > 0) {
       j = joint(doc.pieces[ids[i - 1]], p);
       x = Math.max(out[i - 1].x + 0.2, out[i - 1].x + out[i - 1].info.L - j.overlap);
+      // Two whole bottles inside the same ring stop when the neck of one touches the bottom of the other.
+      const far = out[i - 2];
+      if (far && isPressureBottle(far.piece) && isPressureBottle(p)) x = Math.max(x, far.x + far.info.L);
     }
     out.push({ id, piece: p, info, x, joint: j });
   });
@@ -276,6 +279,25 @@ export function detach(doc, id) {
   removeFromLists(doc, id);
   if (!doc.loose.includes(id)) doc.loose.push(id);
   rehost(doc);
+}
+
+/**
+ * Adds one more bottle like `id` in front of it, held by a ring cut from a third bottle, and makes all
+ * of them one tank. Fins and skirt stay where they are. Returns the new bottle.
+ */
+export function joinBottle(doc, id) {
+  const p = doc.pieces[id], it = getItem(p.item), at = doc.stack.indexOf(id);
+  if (at < 0 || !isPressureBottle(p)) return null;
+  const ring = addBody(doc, p.item, { loose: true }), next = addBody(doc, p.item, { loose: true });
+  const [a, b] = straightRange(p), L = pieceInfo(p).L, grip = 2 * GRIP;
+  // Long enough to hold both straight walls across the neck, and no longer than the wall it is cut from.
+  const len = Math.min(L - b + a + grip, b - a);
+  ring.y0 = +(p.flip ? a : L - b).toFixed(2); ring.y1 = +(ring.y0 + len).toFixed(2);
+  ring.flip = false; ring.label = false; ring.cap = false; next.label = false; next.cap = false;
+  attach(doc, ring.id, at); attach(doc, next.id, at);
+  next.flip = p.flip;
+  doc.power.spliced = true;
+  return next;
 }
 
 /** Moves a piece to the side of the rocket, repeated `count` times around it. */
@@ -742,6 +764,7 @@ export function compile(doc) {
       volumeL: +vol.toFixed(2), waterPct: pw.waterPct, pressurePSI: pw.psi, nozzleMm: 21.5,
       dryMassG: main ? +(pieceInfo(doc.pieces[main]).mass - (doc.pieces[main].cap ? CAP_MASS : 0)).toFixed(1) : 48,
       vinegarAcidity: 4, vinegarML: Math.round(vol * 1000 * 0.35), bakingSodaG: Math.round(vol * 28),
+      launchTubeCm: 0,
     },
     env: { elevationAngle: waterish ? 45 : 90, windSpeed: 0, rodLength: waterish ? 0.9 : 1.2, vacuum: false },
     stages: [{ name: '', separationEvent: 'ejection', separationDelay: 0 }],
@@ -751,7 +774,7 @@ export function compile(doc) {
 
 /** The bottle setup that editor settings such as volume and mass belong to. */
 const bottleKey = (doc) => { const id = mainBottle(doc); return id ? `${doc.pieces[id].item}|${!!doc.power.spliced}` : ''; };
-const PET_TUNING = ['volumeL', 'nozzleMm', 'dryMassG', 'vinegarAcidity', 'vinegarML', 'bakingSodaG'];
+const PET_TUNING = ['volumeL', 'nozzleMm', 'dryMassG', 'vinegarAcidity', 'vinegarML', 'bakingSodaG', 'launchTubeCm'];
 
 /**
  * Brings the propulsion and launch settings of a design changed in the editor back to its bench

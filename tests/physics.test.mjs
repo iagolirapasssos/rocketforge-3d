@@ -17,6 +17,7 @@ import { state, loadConfig } from '../src/core/state.js';
 import { PRESETS } from '../src/data/presets.js';
 import { runFlightSimulation } from '../src/physics/flight-simulation.js';
 import { computePETThermodynamics } from '../src/physics/water-rocket.js';
+import { computeVinegarChemistry } from '../src/physics/propellant-chemistry.js';
 import { computeRocketPhysics } from '../src/physics/rocket-physics.js';
 import { SCENARIOS } from './scenarios.mjs';
 import { runScenario } from './run-scenario.mjs';
@@ -61,6 +62,31 @@ test('the gas left in the bottle pushes as much as its own mass and energy allow
     const limit = Math.sqrt(2 * gamma * R / (gamma - 1) * 298.15);
     for (const b of [small, big]) assert.ok(b.impulse < b.mass * limit && b.impulse > b.mass * limit * 0.35, `${mode}: ${b.impulse / b.mass} m/s, limit ${limit}`);
   }
+});
+
+test('4 % vinegar gives the pressures measured in PET bottles', () => {
+  loadConfig(PRESETS.coca_vinegar);
+  const { pet } = state.config;
+  for (const V of [0.75, 0.8, 0.85]) {
+    Object.assign(pet, { volumeL: 2.105, vinegarAcidity: 4, vinegarML: V * 1000, bakingSodaG: 500 });
+    const measured = 235.5 * V / (2.3 - V);
+    assert.ok(near(computeVinegarChemistry().psi, measured, 0.03), `${V} L: ${computeVinegarChemistry().psi} PSI, measured ${measured}`);
+  }
+});
+
+test('a launch tube saves liquid at the start and never works like free thrust', () => {
+  const fly = (cm, vacuum = false) => {
+    loadConfig(PRESETS.coca_water);
+    state.config.pet.launchTubeCm = cm; state.config.env.vacuum = vacuum;
+    const { simSummary } = runFlightSimulation();
+    return { ...simSummary, table: computePETThermodynamics().table };
+  };
+  const none = fly(0), tube = fly(25);
+  assert.ok(tube.range > none.range * 1.02 && tube.range < none.range * 1.2, `${none.range} -> ${tube.range}`);
+  assert.ok(tube.table[0].thrust < none.table[0].thrust, 'pressure on the tube alone pushes less than the jet');
+  const { pet } = state.config, P0 = 101325 + pet.pressurePSI * 6894.757, Vg = pet.volumeL / 1000 * (1 - pet.waterPct / 100);
+  const work = P0 * Vg / 0.4 * (1 - (101325 / P0) ** (0.4 / 1.4));
+  assert.ok(0.5 * state.aeroMetrics.totalMassDry / 1000 * tube.maxVel ** 2 < work, 'no more energy than the gas had');
 });
 
 test('every example rocket flies and lands', () => {

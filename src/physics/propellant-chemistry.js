@@ -1,8 +1,17 @@
 /**
  * Chemistry of the vinegar + baking soda propellant (CO2 rockets):
- * ideal gas law plus CO2 dissolved in the liquid (Henry's law).
+ * ideal gas law minus the CO2 that stays in the liquid.
  */
 import { state } from '../core/state.js';
+
+/**
+ * CO2 that stays in the liquid, mol/(L·atm). A rocket is launched seconds after the reaction, long before
+ * the liquid holds all the CO2 it could (Henry's law: 0.034), so this comes from pressures measured in PET
+ * bottles with 4 % vinegar: Rev. Bras. Ens. Fis. 40, e3504 (2018), P = 235.5 V / (2.3 - V) for 80-140 PSI.
+ */
+const HELD_CO2 = 0.0103;
+/** Highest pressure the reaction is allowed to show; no PET bottle holds this. */
+const MAX_PSI = 300;
 
 /** Pressure (PSI) produced by the vinegar + baking soda reaction in the PET bottle. */
 export function computeVinegarChemistry() {
@@ -13,10 +22,9 @@ export function computeVinegarChemistry() {
   const nAcid = (Vliq * 1000 * (pet.vinegarAcidity / 100)) / 60.052;
   const nBicarb = pet.bakingSodaG / 84.007;
   const nCO2 = Math.min(nAcid, nBicarb);
-  // Ideal gas law + Henry's law (CO2 dissolved in water at 25 °C, kH ~ 0.034 mol/(L·atm))
   const R = 0.082057, T = 298.15;
-  const P_atm = (nCO2 + (1.0 * Vgas) / (R * T)) / (Vgas / (R * T) + 0.034 * Vliq);
-  const psi = Math.min(250, Math.max(0, (P_atm - 1.0) * 14.696));
+  const P_atm = (nCO2 + (1.0 * Vgas) / (R * T)) / (Vgas / (R * T) + HELD_CO2 * Vliq);
+  const psi = Math.min(MAX_PSI, Math.max(0, (P_atm - 1.0) * 14.696));
   return { psi, waterPct: (Vliq / Vtot) * 100, nCO2, Vliq };
 }
 
@@ -31,7 +39,7 @@ export function bakingSodaForPressure(pet, psi) {
   const Vliq = Math.min(pet.volumeL * 0.85, Math.max(0.1, pet.vinegarML / 1000));
   const Vgas = Math.max(0.12, pet.volumeL - Vliq);
   const RT = 0.082057 * 298.15, atm = 1 + psi / 14.696;
-  return Math.max(0, atm * (Vgas / RT + 0.034 * Vliq) - Vgas / RT) * 84.007;
+  return Math.max(0, atm * (Vgas / RT + HELD_CO2 * Vliq) - Vgas / RT) * 84.007;
 }
 
 /**
@@ -45,10 +53,10 @@ export function calculateIdealVinegarFor200PSI() {
   const targetAtm = 1.0 + 200.0 / 14.696;
   const R = 0.082057, T = 298.15;
   const cAcidMolPerL = (acid * 10.0) / 60.052;
-  const denom = R * T * (cAcidMolPerL - 0.034 * targetAtm) + (targetAtm - 1.0);
+  const denom = R * T * (cAcidMolPerL - HELD_CO2 * targetAtm) + (targetAtm - 1.0);
   const bestVliq = Math.min(Vtot * 0.72, Math.max(Vtot * 0.25, ((targetAtm - 1.0) * Vtot) / Math.max(0.1, denom)));
   const Vgas = Math.max(0.15, Vtot - bestVliq);
-  const nReq = targetAtm * (Vgas / (R * T) + 0.034 * bestVliq) - (Vgas / (R * T));
+  const nReq = targetAtm * (Vgas / (R * T) + HELD_CO2 * bestVliq) - (Vgas / (R * T));
 
   pet.vinegarML = Math.round(bestVliq * 1000);
   pet.bakingSodaG = Math.round(nReq * 84.007);

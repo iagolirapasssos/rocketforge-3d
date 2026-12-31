@@ -208,6 +208,7 @@ ws.doForMe|Do it for me|Fazer para mim|Hazlo por mí
 ws.noSkirt|Molded fins, no skirt|Aletas moldadas, sem saia|Aletas moldeadas, sin falda
 ws.cutHere|Take a bottle to cut|Pegar garrafa para cortar|Tomar botella para cortar
 ws.act.cut|Cut|Cortar|Cortar
+ws.act.join|Join another bottle|Emendar outra garrafa|Empalmar otra botella
 ws.act.flip|Flip|Virar|Girar
 ws.act.front|Fit in front|Encaixar na frente|Encajar adelante
 ws.act.back|Fit at the back|Encaixar atrás|Encajar atrás
