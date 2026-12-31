@@ -174,6 +174,8 @@ ws.newTitle|Create a new rocket|Criar um foguete novo|Crear un cohete nuevo
 ws.newLead|Pick up real materials, cut, fit and glue. The simulator follows every cut.|Pegue materiais de verdade, corte, encaixe e cole. O simulador acompanha cada corte.|Toma materiales reales, corta, encaja y pega. El simulador sigue cada corte.
 ws.new.bottle|From a 2 L PET bottle|Com uma garrafa PET de 2 L|Con una botella PET de 2 L
 ws.new.bottleHint|Water rocket, step by step|Foguete de água, passo a passo|Cohete de agua, paso a paso
+ws.new.returnable|From a returnable 1.5 L bottle|Com uma retornável de 1,5 L|Con una retornable de 1,5 L
+ws.new.returnableHint|Thick wall, up to 200 PSI|Parede grossa, até 200 PSI|Pared gruesa, hasta 200 PSI
 ws.new.tube|From a paper tube|Com um tubo de papel|Con un tubo de papel
 ws.new.tubeHint|Rocket with a commercial motor|Foguete com motor comercial|Cohete con motor comercial
 ws.new.empty|Empty bench|Bancada vazia|Mesa vacía

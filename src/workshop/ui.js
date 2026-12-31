@@ -158,6 +158,7 @@ function startNew(kind) {
   else {
     const d = model.emptyDoc();
     if (kind === 'bottle') { model.addBody(d, 'pet2'); d.power.kind = 'water'; }
+    if (kind === 'returnable') { model.addBody(d, 'pet15thick'); d.power.kind = 'water'; }
     if (kind === 'tube') { model.addBody(d, 'towelRoll'); d.fix = 'maskingTape'; model.doStep(d, 'power'); }
     resetTo(d);
   }
@@ -248,6 +249,7 @@ function takeItem(id, drop = null) {
         const q = model.addBody(d, id, drop ? { loose: true } : {});
         if (drop?.slot != null) model.attach(d, q.id, drop.slot);
         else if (drop) { q.x = drop.x; q.z = drop.z; } else if (it.nose && d.stack.length && !noseDone(d)) model.attach(d, q.id, 0);
+        else if (it.tail && model.isPressureBottle(d.pieces[d.stack[d.stack.length - 1]] || q)) model.attach(d, q.id, d.stack.length);
         return q;
       }, { sound: 'drop' });
       select(p.id); frameBench();
