@@ -51,6 +51,8 @@ bounding box). Projects saved with **Save** (`src/io/project.js`) include these 
 - `water-rocket.js`, `propellant-chemistry.js`: water and CO2 bottle rockets. After the
   liquid is gone, the gas left in the bottle blows out as an isentropic flow through the neck
   (choked, then subsonic), so its push depends on the volume and pressure of the bottle.
+  In flight, the normal force of the fins and nose and the lift of the body (Galejs) push the rocket
+  sideways when it is at an angle to the wind, and every lifting part damps its rotation.
   `pet.launchTubeCm` adds a first phase in which the gas pushes the rocket off the tube and only
   the gap around it leaks liquid. `HELD_CO2` (CO2 that stays in the vinegar) is fitted to
   published measurements, not to Henry's law, because rockets leave before the liquid saturates.

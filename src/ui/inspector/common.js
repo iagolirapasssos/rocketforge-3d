@@ -2,7 +2,7 @@
  * Controls shared by several inspector panels: name, position on the parent, material block.
  */
 import { refreshAll } from '../../app/controller.js';
-import { findComponent, layoutRocket } from '../../core/components.js';
+import { findComponent, layoutRocket, stageSettings } from '../../core/components.js';
 import { pushHistory } from '../../core/history.js';
 import { state } from '../../core/state.js';
 import { MATERIALS } from '../../data/materials.js';
@@ -94,6 +94,22 @@ export function bindAdvanced(comp) {
   bindInput('in-adv-cg', comp, 'overrideCG', 'cm');
   bindInput('in-adv-cd', comp, 'overrideCd');
   bindInput('in-adv-sub', comp, 'overrideSubcomponents', '', { rerender: true });
+}
+
+/** Drag coefficient of a whole stage (or of the rocket, when it has one stage), for a measured or assumed value. */
+export function stageCdHTML(st) {
+  return `
+    ${toggleHTML('in-stage-ocd', t('insp.overrideCdAll'), st?.overrideCd != null)}
+    ${st?.overrideCd != null ? sliderHTML('in-stage-cd', t('insp.dragCoefficient'), st.overrideCd, 0.02, 2, 0.01, '') : ''}`;
+}
+
+export function bindStageCd(index) {
+  document.getElementById('in-stage-ocd')?.addEventListener('change', (e) => change(() => {
+    const st = stageSettings(state.config, index);
+    if (e.target.checked) Object.assign(st, { overrideCd: +(state.aeroMetrics?.cdBase || 0.4).toFixed(2), overrideSubcomponentsCd: true });
+    else { delete st.overrideCd; delete st.overrideSubcomponentsCd; }
+  }));
+  if (document.getElementById('in-stage-cd')) bindInput('in-stage-cd', stageSettings(state.config, index), 'overrideCd', '', { rerender: true });
 }
 
 /** Material, color and texture block. */

@@ -2,7 +2,7 @@
 // Used by physics.test.mjs and by tests/update-golden.mjs (which writes the expected results).
 import { getNoseCone, getRecovery } from '../src/core/components.js';
 
-export const PRESET_IDS = ['coca_vinegar', 'coca_water', 'pet_600', 'contest', 'mobfog', 'intermediario', 'potencia'];
+export const PRESET_IDS = ['coca_vinegar', 'coca_water', 'pet_600', 'single', 'contest', 'mobfog', 'intermediario', 'potencia'];
 
 export const SCENARIOS = [];
 for (const id of PRESET_IDS) {

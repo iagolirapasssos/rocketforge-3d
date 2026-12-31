@@ -477,7 +477,7 @@ export function analyzeStack(cfg, layout, { stages = null, boosters = true, isVe
     else parts.push({ id: c.id, type: c.type, kind: 'aero', name: label(c), mass: 0, cg: e.x0, cn, cp: x });
   };
 
-  // Stages may override the mass and CG of everything they hold (OpenRocket stage overrides).
+  // Stages may override the mass, CG and drag of everything they hold (OpenRocket stage overrides).
   let massDry = 0, momentDry = 0;
   const stageIds = [...new Set(items.map(it => it.stage || 0))];
   for (const si of stageIds) {
@@ -485,8 +485,10 @@ export function analyzeStack(cfg, layout, { stages = null, boosters = true, isVe
     const partsBefore = parts.length;
     let mass = 0, moment = 0;
     const stageItems = items.filter(it => (it.stage || 0) === si);
+    if (st.overrideCd != null) drag.overrideCd += st.overrideCd;
+    const cdOff = st.overrideCd != null && !!st.overrideSubcomponentsCd;
     for (const it of stageItems) {
-      const r = walk(it, null, 1);
+      const r = walk(it, null, 1, null, cdOff);
       mass += r.mass; moment += r.moment;
     }
     if (st.overrideMass != null || st.overrideCG != null) {

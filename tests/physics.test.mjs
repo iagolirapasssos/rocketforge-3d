@@ -74,6 +74,27 @@ test('4 % vinegar gives the pressures measured in PET bottles', () => {
   }
 });
 
+test('the drag of the whole rocket can be set, as an OpenRocket stage override', () => {
+  loadConfig(PRESETS.coca_water);
+  const own = runFlightSimulation().simSummary.range;
+  state.config.stages = [{ name: '', separationEvent: 'ejection', separationDelay: 0, overrideCd: 0.12, overrideSubcomponentsCd: true }];
+  const slick = runFlightSimulation().simSummary.range;
+  assert.ok(Math.abs(state.aeroMetrics.cdBase - 0.12) < 1e-9, `${state.aeroMetrics.cdBase}`);
+  assert.ok(slick > own * 1.1, `${slick} against ${own}`);
+  // Without "parts inside", the value adds to the drag of the parts, as OpenRocket does.
+  state.config.stages[0].overrideSubcomponentsCd = false;
+  assert.ok(runFlightSimulation().simSummary.range < own);
+});
+
+test('one 2 L bottle passes 500 m only at 300 PSI, very smooth and with a tail wind', () => {
+  const fly = (edit) => { loadConfig(PRESETS.single); edit(state.config); return runFlightSimulation().simSummary.range; };
+  const full = fly(() => {});
+  assert.ok(full > 500 && full < 520, `${full}`);
+  assert.ok(fly(c => { c.env.windSpeed = 0; }) < 470);
+  assert.ok(fly(c => { delete c.stages; }) < 420);
+  assert.ok(fly(c => { c.pet.bakingSodaG = 38; }) < 330);
+});
+
 test('a launch tube saves liquid at the start and never works like free thrust', () => {
   const fly = (cm, vacuum = false) => {
     loadConfig(PRESETS.coca_water);
